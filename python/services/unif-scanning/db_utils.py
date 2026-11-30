@@ -32,34 +32,59 @@ def get_student_attire_condition(student_number):
     today = date.today().strftime("%Y-%m-%d")
 
     # get "id" column from student no. taken from scan
-    query_student_no = "SELECT id, sex FROM students WHERE student_number = %s"
-    cursor.execute(query_student_no, (student_number,))
+    # and get student section/program details
+    query_student = """
+      SELECT 
+        s.id,
+        s.sex,
+        sec.level,
+        sec.year_or_grade,
+        p.code AS program_code,
+        p.department_id
+      FROM students s
+      LEFT JOIN sections sec ON s.section_id = sec.id
+      LEFT JOIN programs p ON sec.program_id = p.id
+      WHERE s.student_number = %s
+    """
+    cursor.execute(query_student, (student_number,))
     student = cursor.fetchone()
 
-    if student:
-      student_id = student["id"]
-    else:
+    if not student:
       # if somehow student does not exist (will be expanded for visitor here ig)
-     return "Unknown"
+      return "Unknown"
+
+    student_id = student["id"]
+    student_sex = str(student.get("sex") or "male").upper()
 
     # check for exemptions
-    query = """
-    SELECT e.date, et.name AS exemption_name
-    FROM exemptions e
-    JOIN exemption_types et ON e.exemption_type_id = et.id
-    WHERE e.student_id = %s AND e.date = %s
+    exemption_query = """
+      SELECT e.date, et.name AS exemption_name
+      FROM exemptions e
+      JOIN exemption_types et ON e.exemption_type_id = et.id
+      WHERE e.student_id = %s AND e.date = %s
     """
-    cursor.execute(query, (student_id, today))
+    cursor.execute(exemption_query, (student_id, today))
+    # TODO: fix possible edge case: a student may have multiple exemptions
     exemption = cursor.fetchone()
 
     # if an exemption exists
     if exemption:
       print(f"Active exemption found: {exemption['exemption_name']}")
       return exemption["exemption_name"]
-    else:
-      sex = str(student.get("sex") or "male").upper()
-      return f"Standard_{sex}"
 
+    # get prompt code based on student details
+    level = str(student.get("level") or "").strip().lower()
+    program_code = str(student.get("program_code") or "").strip().upper()
+
+    # format into prompt code
+    if level == "college" and program_code:
+      return f"COLLEGE_{program_code}_{student_sex}"
+    if level:
+      return f"{level.upper()}_{student_sex}"
+
+    # return default standard if nothing matches (e.g. student does not have program or level assigned yet)
+    return f"Standard_{student_sex}"
+       
   except mysql.connector.Error as err:
     print(f"Database error: {err}")
     return None
@@ -67,60 +92,3 @@ def get_student_attire_condition(student_number):
     if "conn" in locals() and conn.is_connected():
       cursor.close()
       conn.close()
-
-# student_no = "H24-9001"
-# condition = get_student_attire_condition(student_no)
-# print(f"The required attire condition for Student ID {student_no} is: {condition}")
-
-# def get_student_attire_condition(student_id):
-#   try:
-#     #connect to database
-#     conn = mysql.connector.connect(
-#       host="127.0.0.1",
-#       user="root",
-#       password="",
-#       database="verifigate"
-#     )
-#     cursor = conn.cursor(dictionary=True)
-
-#     #get today's date
-#     today = date.today().strftime("%Y-%m-%d")
-
-#     #check for exemptions
-#     query = """
-#     SELECT e.date, et.name AS exemption_name
-#     FROM exemptions e
-#     JOIN exemption_types et ON e.exemption_type_id = et.id
-#     WHERE e.student_id = %s AND e.date = %s
-#     """
-#     cursor.execute(query, (student_id, today))
-#     exemption = cursor.fetchone()
-
-#     # if an exemption exists
-#     if exemption:
-#       print(f"Active exemption found: {exemption['exemption_name']}")
-#       return exemption["exemption_name"]
-
-#     # if no exemptions exist
-#     query_student = "SELECT sex FROM students WHERE id = %s"
-#     cursor.execute(query_student, (student_id,))
-#     student = cursor.fetchone()
-
-#     # return default unif code
-#     if student:
-#       return f"Standard_{student["sex"]}"
-
-#     # if somehow student does not exist (will be expanded for visitor here ig)
-#     return "Unknown"
-
-#   except mysql.connector.Error as err:
-#     print(f"Database error: {err}")
-#     return None
-#   finally:
-#     if "conn" in locals() and conn.is_connected():
-#       cursor.close()
-#       conn.close()
-
-# student_no_testing = 3
-# condition = get_student_attire_condition(student_no_testing)
-# print(f"The required attire condition for Student ID {student_no_testing} is: {condition}")

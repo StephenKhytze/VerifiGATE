@@ -67,76 +67,65 @@ model_id = "openai/clip-vit-base-patch32"
 processor = CLIPProcessor.from_pretrained(model_id)
 model = CLIPModel.from_pretrained(model_id)
 
-# mock prompts (for testing)
-# attire_prompts = [
-#   # inappropriate attire (visitor/civilian)
-#   "A photo of a person wearing ripped jeans",
-#   "A photo of a person wearing a sleeveless tank top",
-#   "A photo of a person wearing a midriff-baring crop top",
-#   "A photo of a person wearing a skirt higher than the knees",
-
-#   # appropriate attire
-#   "A photo of a person wearing a standard t-shirt and neat jeans",
-#   "A photo of a person wearing a modest polo shirt and trousers",
-#   "A photo of a person wearing appropriate, modest casual clothing"
-# ]
-
-piercing_prompts = [
-  "A close-up photo of a man's head wearing a metal earring",
-  "A close-up photo of a man's head with facial piercings",
-  
-  # COMPLIANT ANCHORS (Indices 2, 3)
-  "A close-up photo of a man's head with clean, bare ears and no jewelry",
-  "A close-up photo of a man's head with no earrings"
-]
-
-standard_unif_prompts = {
-  "Standard_MALE": [
-    "A photo of a person wearing jeans",
-    "A photo of a person wearing casual attire",
-    "A photo of a person wearing informal attire",
-    "A photo of a person not wearing an ID lace",
-
-    "A photo of a person wearing a light blue polo, an ID lace, navy slacks and black shoes"
+# TODO: test with actual uniforms and improve prompts
+# TODO: activate piercing check for men
+# TODO: improve prompts
+PIERCING_RULES = {
+  "inappropriate": [
+    "A close-up photo of a man's head wearing a metal earring",
+    "A close-up photo of a man's head with facial piercings"
   ],
-  "Standard_FEMALE": [
-    "A photo of a person wearing a skirt above the knee",
-    "A photo of a person wearing casual attire",
-    "A photo of a person wearing informal attire",
-    "A photo of a person not wearing an ID lace",
-
-    "A photo of a person wearing a black blazer with a white undershirt, an ID lace, a black skirt, and black shoes"
-  ],
-  "Civilian": [
-    # inappropriate attire (visitor/civilian)
-    "A photo of a person wearing ripped jeans",
-    "A photo of a person wearing a sleeveless tank top",
-    "A photo of a person wearing a midriff-baring crop top",
-    "A photo of a person wearing a skirt higher than the knees",
-
-    # appropriate attire
-    "A photo of a person wearing a standard t-shirt and neat jeans",
-    "A photo of a person wearing a modest polo shirt and trousers",
-    "A photo of a person wearing appropriate, modest casual clothing"
-  ],
-  "P.E. Uniform": [
-    "A photo of a person wearing a plain white t-shirt with no logo and light wash jeans",
-    "A photo of a person wearing casual streetwear and baggy jeans",
-    "A photo of a person wearing a dark or colored shirt",
-    "A photo of a person wearing a light blue polo shirt and navy slacks",
-    "A photo of a person wearing a navy blazer with a white undershirt and a navy skirt",
-
-    "A photo of a student wearing a white t-shirt with a large circular blue graphic on the chest and royal blue athletic track pants with white side stripes",
-    "A photo of a person wearing a printed white shirt and shiny blue jogging pants"
+  "appropriate": [
+    "A close-up photo of a man's head with clean, bare ears and no jewelry",
+    "A close-up photo of a man's head with no earrings"
   ]
 }
-
-
-# means that anything past 3 is appropriate attire
-# allows confidence distribution to be "anchored", meaning that no two prompts can have a high confidence score
-# can also dynamically change, for example becoming 0 if student needs to be wearing uniform
-INAPPROPRIATE_MAX_INDEX = 4
-PIERCING_MAX_INDEX = 1
+UNIFORM_RULES = {
+  "JUNIOR_HIGH_MALE": {
+    "inappropriate": [
+      "A photo of a person wearing jeans",
+      "A photo of a person wearing casual attire",
+      "A photo of a person wearing informal attire",
+      "A photo of a person wearing sneakers",
+      "A photo of a person wearing a white polo with a blue circular logo with nothing hanging over the shirt and black pants"
+    ],
+    "appropriate": [
+      "A photo of a person wearing a white polo with a blue circular logo and black pants and an ID lanyard",
+    ],
+  },
+  "SENIOR_HIGH_FEMALE": {
+    "inappropriate": [
+      "A photo of a person wearing a skirt above the knee",
+      "A photo of a person wearing casual attire",
+      "A photo of a person wearing informal attire",
+    ],
+    "appropriate": [
+      "A photo of a person wearing a black blazer with a white undershirt, an ID lace, a black skirt, and black shoes",
+    ],
+  },
+  "COLLEGE_BSIT_MALE": {
+    "inappropriate": [
+      "A photo of a person wearing ripped jeans",
+      "A photo of a person wearing casual streetwear",
+    ],
+    "appropriate": [
+      "A photo of a person wearing a light blue polo, an ID lace, navy slacks and black shoes",
+    ],
+  },
+  "P.E. Uniform": {
+    "inappropriate": [
+      "A photo of a person wearing a plain white t-shirt with no logo and light wash jeans",
+      "A photo of a person wearing casual streetwear and baggy jeans",
+      "A photo of a person wearing a dark or colored shirt",
+      "A photo of a person wearing a light blue polo shirt and navy slacks",
+      "A photo of a person wearing a navy blazer with a white undershirt and a navy skirt",
+    ],
+    "appropriate": [
+      "A photo of a student wearing a white t-shirt with a large circular blue graphic on the chest and royal blue athletic track pants with white side stripes",
+      "A photo of a person wearing a printed white shirt and shiny blue jogging pants",
+    ],
+  },
+}
 
 # ---
 # shared state
@@ -331,8 +320,9 @@ async def lifespan(app: FastAPI):
 
   warmup_image = Image.new("RGB", (224, 224), color="black")
 
-  for prompts in standard_unif_prompts.values():
-    warmup_inputs = processor(text=prompts, images=warmup_image, return_tensors="pt", padding=True)
+  for rule_data in UNIFORM_RULES.values():
+    all_rule_prompts = rule_data["inappropriate"] + rule_data["appropriate"]
+    warmup_inputs = processor(text=all_rule_prompts, images=warmup_image, return_tensors="pt", padding=True)
     model(**warmup_inputs)
 
   print(f"[UNIF. CHECKER MODULE] CLIP warmup completed in {time.time() - warmup_start:.2f}s.")
@@ -417,11 +407,12 @@ last_processed_frame = None
 cached_scan_result = None
 
 @app.get("/id_scanned")
-def scan_demo(
-    token: Optional[str] = Query(None),
-    student_number: Optional[str] = Query(None),
-    sex: Optional[str] = Query(None)
-):
+def scan_id(
+      token: Optional[str] = Query(None),
+      student_number: Optional[str] = Query(None),
+      sex: Optional[str] = Query(None)
+    ):
+
     if GATE_TOKEN and token != GATE_TOKEN:
         raise HTTPException(status_code=401, detail="Unauthorized Access: Missing or Invalid Token")
 
@@ -452,11 +443,17 @@ def scan_demo(
             attire_condition = "Standard_MALE"
 
     # Match key case-insensitively or fallback
-    matched_key = next((k for k in standard_unif_prompts if k.upper() == attire_condition.upper()), None)
+    matched_key = next((k for k in UNIFORM_RULES if k.upper() == attire_condition.upper()), None)
     if matched_key:
-        attire_prompts = standard_unif_prompts[matched_key]
+        rule = UNIFORM_RULES[matched_key]
     else:
-        attire_prompts = standard_unif_prompts.get("Standard_MALE", list(standard_unif_prompts.values())[0])
+        rule = UNIFORM_RULES.get("JUNIOR_HIGH_MALE") or next(iter(UNIFORM_RULES.values()))
+
+    # get appropriate and inappropriate prompts
+    inapp_prompts = rule["inappropriate"]
+    app_prompts = rule["appropriate"]
+    attire_prompts = inapp_prompts + app_prompts
+    inapp_count = len(inapp_prompts)
 
     rgb_clip_image = cv2.cvtColor(cv2.flip(target_frame, 1), cv2.COLOR_BGR2RGB)
     pli_image = Image.fromarray(rgb_clip_image)
@@ -469,8 +466,8 @@ def scan_demo(
 
     # get average of appropriateness and inappropriateness
     # makes it so that compliant prompts aren't fighting each other and contribute to the same "compliance" confidence rating
-    inappropriate_prob = sum(probabilities[:INAPPROPRIATE_MAX_INDEX + 1])
-    appropriate_prob = sum(probabilities[INAPPROPRIATE_MAX_INDEX + 1:])
+    inappropriate_prob = sum(probabilities[:inapp_count])
+    appropriate_prob = sum(probabilities[inapp_count:])
 
     # get best match
     best_match_idx = probabilities.argmax()
@@ -485,7 +482,7 @@ def scan_demo(
 
     print(f"\n Process completed in {process_time:.2f} seconds")
     print("\n--- SCORE SUMMARY ---")
-    print(f"Total approved probability: {appropriate_prob * 100:.2f}%")
+    print(f"Total appropriate probability: {appropriate_prob * 100:.2f}%")
     print(f"Total inappropriate probability: {inappropriate_prob * 100:.2f}%")
     print(f"Best matching prompt: {best_match_prompt} at {best_match_probability * 100:.2f}%")
 
@@ -510,7 +507,7 @@ def scan_demo(
 
     cached_scan_result = {"status": status, "confidence": float(highest_confidence * 100)}
 
-    last_processed_frame = freeze_frame
+    last_processed_frame = target_frame
 
     return cached_scan_result
 
