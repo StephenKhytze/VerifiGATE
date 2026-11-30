@@ -17,7 +17,7 @@ const WebcamBackground = memo(() => {
         <img
             src={streamUrl}
             alt='Student-facing Monitor Cam'
-            className='absolute inset-0 w-full h-full object-cover z-0'
+            className='absolute inset-0 w-full h-full object-contain z-0'
         />
     );
 }, () => true)

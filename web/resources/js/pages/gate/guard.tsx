@@ -144,7 +144,7 @@ function Review({
             </section>
 
             <section>
-                <div className="relative h-128 w-full overflow-hidden rounded-lg bg-black">
+                <div className="relative h-128 w-full overflow-hidden rounded-lg">
                     <WebcamBackground />
                 </div>
 
