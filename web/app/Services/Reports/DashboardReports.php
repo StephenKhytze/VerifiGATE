@@ -2,7 +2,6 @@
 
 namespace App\Services\Reports;
 
-use App\Enums\Reports\AttendanceMode;
 use App\Models\Student;
 use App\Support\SchoolClock;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,14 +23,14 @@ final class DashboardReports
     ) {
     }
 
-    public function faculty(ReportPeriod $period, AttendanceMode $mode): array
+    public function faculty(ReportPeriod $period): array
     {
-        return $this->shared($this->facultyScope->students(), $period, $mode);
+        return $this->shared($this->facultyScope->students(), $period);
     }
 
-    public function admin(ReportPeriod $period, AttendanceMode $mode): array
+    public function admin(ReportPeriod $period): array
     {
-        $data = $this->shared($this->adminScope->students(), $period, $mode);
+        $data = $this->shared($this->adminScope->students(), $period);
 
         return $data + [
             'occupancy' => $this->occupancy(),
@@ -59,11 +58,11 @@ final class DashboardReports
      *
      * @param array{name: string, title: string} $viewer
      */
-    public function printable(string $role, ReportPeriod $period, AttendanceMode $mode, array $viewer): array
+    public function printable(string $role, ReportPeriod $period, array $viewer): array
     {
         $admin = $role === 'admin';
         $students = $admin ? $this->adminScope->students() : $this->facultyScope->students();
-        $totals = $this->attendance->totals($students, $period, $mode);
+        $totals = $this->attendance->totals($students, $period);
         $incidents = $this->incidents->series($students, $period);
         $mock = config('verifigate.reports.mock.faculty');
 
@@ -75,10 +74,9 @@ final class DashboardReports
             'period' => $period->toArray(),
             'generated_at' => SchoolClock::now()->format('F j, Y g:ia'),
             'prepared_by' => ['name' => $viewer['name'], 'title' => $viewer['title']],
-            'mode_note' => $mode === AttendanceMode::Late ? 'Test mode: every entry is counted as Late.' : null,
             'cards' => ['present' => $totals['present'], 'late' => $totals['late']],
             'chart' => ['legend' => 'Incidents', 'series' => $incidents['series'], 'total' => $incidents['total']],
-            'violators' => $this->violators($students, $period, $mode),
+            'violators' => $this->violators($students, $period),
         ];
 
         if ($admin) {
@@ -93,17 +91,16 @@ final class DashboardReports
         return $report;
     }
 
-    private function shared(Builder $students, ReportPeriod $period, AttendanceMode $mode): array
+    private function shared(Builder $students, ReportPeriod $period): array
     {
         $incidents = $this->incidents->series($students, $period);
 
         return [
             'period' => $period->toArray(),
-            'mode' => $mode->value,
-            'cards' => $this->attendance->totals($students, $period, $mode),
+            'cards' => $this->attendance->totals($students, $period),
             'absent_is_mock' => true,
             'chart' => ['legend' => 'Incidents', 'series' => $incidents['series'], 'total' => $incidents['total']],
-            'records' => $this->attendance->records($students, $period, $mode, self::PREVIEW_ROWS),
+            'records' => $this->attendance->records($students, $period, self::PREVIEW_ROWS),
         ];
     }
 
@@ -112,7 +109,7 @@ final class DashboardReports
      *
      * @return array{rows: list<array<string, mixed>>, with_violations: int, limit: int}
      */
-    private function violators(Builder $students, ReportPeriod $period, AttendanceMode $mode): array
+    private function violators(Builder $students, ReportPeriod $period): array
     {
         $days = $this->incidents->perStudent($students, $period);
 
@@ -121,7 +118,7 @@ final class DashboardReports
             <=> [$days[$a->id], $b->last_name, $b->first_name]);
 
         $top = array_slice($people, 0, self::VIOLATOR_ROWS);
-        $rows = $this->attendance->rowsFor(array_map(fn (Student $student) => $student->id, $top), $period, $mode);
+        $rows = $this->attendance->rowsFor(array_map(fn (Student $student) => $student->id, $top), $period);
 
         return [
             'rows' => array_map(fn (array $row) => $row + ['violations' => $days[$row['id']]], $rows),

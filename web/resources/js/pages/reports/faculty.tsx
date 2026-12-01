@@ -2,7 +2,6 @@ import { Head } from '@inertiajs/react';
 import { GREEN, ORANGE, RED } from '@/components/reports/colors';
 import ExportButton from '@/components/reports/export-button';
 import IncidentsChart from '@/components/reports/incidents-chart';
-import ModeToggle from '@/components/reports/mode-toggle';
 import PeriodSelect from '@/components/reports/period-select';
 import RecordListCard from '@/components/reports/record-list-card';
 import ReportStatus from '@/components/reports/report-status';
@@ -20,7 +19,6 @@ export default function FacultyDashboard({ dashboard, testControls }: Props) {
     const { period, cards, chart, records } = dashboard;
     const { loading, failed, visit } = useReportVisit('/dashboard/faculty', {
         period: period.key,
-        mode: dashboard.mode,
     });
 
     return (
@@ -31,18 +29,7 @@ export default function FacultyDashboard({ dashboard, testControls }: Props) {
                 <h1 className="text-3xl font-bold">Faculty Dashboard</h1>
                 <div className="flex flex-wrap items-center gap-4">
                     {testControls && (
-                        <ViewAsSwitch
-                            role="faculty"
-                            period={period.key}
-                            mode={dashboard.mode}
-                        />
-                    )}
-                    {testControls && (
-                        <ModeToggle
-                            value={dashboard.mode}
-                            disabled={loading}
-                            onChange={(mode) => visit({ mode })}
-                        />
+                        <ViewAsSwitch role="faculty" period={period.key} />
                     )}
                     <PeriodSelect
                         value={period.key}
@@ -100,7 +87,7 @@ export default function FacultyDashboard({ dashboard, testControls }: Props) {
 
                 <div className="flex justify-end border-b border-neutral-300 pb-8">
                     <ExportButton
-                        href={`/dashboard/faculty/print?period=${period.key}&mode=${dashboard.mode}`}
+                        href={`/dashboard/faculty/print?period=${period.key}`}
                     />
                 </div>
 

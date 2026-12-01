@@ -3,7 +3,6 @@ import { GREEN, INK, ORANGE, RED } from '@/components/reports/colors';
 import EventStatusCard from '@/components/reports/event-status-card';
 import ExportButton from '@/components/reports/export-button';
 import IncidentsChart from '@/components/reports/incidents-chart';
-import ModeToggle from '@/components/reports/mode-toggle';
 import OccupancyCard from '@/components/reports/occupancy-card';
 import PeriodSelect from '@/components/reports/period-select';
 import RecordListCard from '@/components/reports/record-list-card';
@@ -29,7 +28,6 @@ export default function AdminDashboard({
         dashboard;
     const { loading, failed, visit } = useReportVisit('/dashboard/admin', {
         period: period.key,
-        mode: dashboard.mode,
     });
 
     usePoll(30000, { only: ['occupancy'] });
@@ -44,18 +42,7 @@ export default function AdminDashboard({
                 </h1>
                 <div className="flex flex-wrap items-center gap-4">
                     {testControls && (
-                        <ViewAsSwitch
-                            role="admin"
-                            period={period.key}
-                            mode={dashboard.mode}
-                        />
-                    )}
-                    {testControls && (
-                        <ModeToggle
-                            value={dashboard.mode}
-                            disabled={loading}
-                            onChange={(mode) => visit({ mode })}
-                        />
+                        <ViewAsSwitch role="admin" period={period.key} />
                     )}
                     <PeriodSelect
                         value={period.key}
@@ -140,7 +127,7 @@ export default function AdminDashboard({
 
                 <div className="flex justify-end">
                     <ExportButton
-                        href={`/dashboard/admin/print?period=${period.key}&mode=${dashboard.mode}`}
+                        href={`/dashboard/admin/print?period=${period.key}`}
                     />
                 </div>
 

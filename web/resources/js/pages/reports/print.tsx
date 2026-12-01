@@ -113,12 +113,6 @@ export default function PrintReportPage({ report }: { report: PrintReport }) {
                         </div>
                     </header>
 
-                    {report.mode_note && (
-                        <p className="mt-3 text-[10pt] italic">
-                            {report.mode_note}
-                        </p>
-                    )}
-
                     <section className="mt-4 grid grid-cols-3 gap-2">
                         {report.occupancy && (
                             <Box

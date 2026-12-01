@@ -1,5 +1,4 @@
 export type PeriodKey = 'daily' | 'weekly' | 'monthly';
-export type AttendanceMode = 'on_time' | 'late';
 
 export type Viewer = {
     name: string;
@@ -28,7 +27,6 @@ export type RecordRow = {
 
 export type DashboardData = {
     period: PeriodInfo;
-    mode: AttendanceMode;
     cards: { present: number; late: number; absent: number };
     absent_is_mock: boolean;
     chart: { legend: string; series: ChartPoint[]; total: number };
@@ -70,7 +68,6 @@ export type PrintReport = {
     period: PeriodInfo;
     generated_at: string;
     prepared_by: { name: string; title: string };
-    mode_note: string | null;
     cards: { present: number; late: number };
     chart: { legend: string; series: ChartPoint[]; total: number };
     violators: {

@@ -6,7 +6,7 @@ use App\Enums\Gate\FlagReason;
 use App\Enums\Gate\GateStatus;
 use App\Enums\Gate\PersonType;
 use App\Enums\Gate\VerificationMethod;
-use App\Enums\Reports\AttendanceMode;
+use App\Enums\Gate\AttendanceStatus;
 use App\Enums\Reports\Period;
 use App\Models\Department;
 use App\Models\GateEvent;
@@ -153,20 +153,38 @@ it('counts each school day once as Present, however many entries there are', fun
     rptEntry($w, $student, '2026-11-23 13:00');
     rptEntry($w, $student, '2026-11-24 07:05');
 
-    $totals = app(AttendanceReport::class)->totals(rptEveryone(), rptWeek(), AttendanceMode::OnTime);
+    $totals = app(AttendanceReport::class)->totals(rptEveryone(), rptWeek());
 
     expect($totals['present'])->toBe(2)->and($totals['late'])->toBe(0);
 });
 
-it('moves every entry to Late when the toggle says late', function () {
+it('counts a day as Late when its first approved entry is stamped late', function () {
     $w = rptWorld();
     $student = rptStudent($w['college']);
-    rptEntry($w, $student, '2026-11-23 07:00');
-    rptEntry($w, $student, '2026-11-24 07:05');
+    rptEntry($w, $student, '2026-11-23 07:00', ['attendance_status' => AttendanceStatus::Late]);
+    rptEntry($w, $student, '2026-11-23 13:00');
+    rptEntry($w, $student, '2026-11-24 07:00');
+    rptEntry($w, $student, '2026-11-25 07:00', rptPending() + ['attendance_status' => AttendanceStatus::Late]);
+    rptEntry($w, $student, '2026-11-25 08:00', ['attendance_status' => AttendanceStatus::OnTime]);
+    rptEntry($w, $student, '2026-11-26 07:00', ['attendance_status' => AttendanceStatus::Late]);
 
-    $totals = app(AttendanceReport::class)->totals(rptEveryone(), rptWeek(), AttendanceMode::Late);
+    $totals = app(AttendanceReport::class)->totals(rptEveryone(), rptWeek());
 
-    expect($totals['present'])->toBe(0)->and($totals['late'])->toBe(2);
+    expect($totals['late'])->toBe(2)->and($totals['present'])->toBe(2);
+});
+
+it('shows each student their own Present and Late days in the record list', function () {
+    $w = rptWorld();
+    $punctual = rptStudent($w['college'], 'ALCANTARA', 'JOSHUA');
+    $tardy = rptStudent($w['college'], 'BAUTISTA', 'MARIA');
+    rptEntry($w, $punctual, '2026-11-23 07:00');
+    rptEntry($w, $tardy, '2026-11-23 07:00', ['attendance_status' => AttendanceStatus::Late]);
+    rptEntry($w, $tardy, '2026-11-24 07:00');
+
+    $rows = app(AttendanceReport::class)->records(rptEveryone(), rptWeek(), 5)['rows'];
+
+    expect(array_column($rows, 'present'))->toBe([1, 1])
+        ->and(array_column($rows, 'late'))->toBe([0, 1]);
 });
 
 it('counts only approved student entries', function () {
@@ -178,7 +196,7 @@ it('counts only approved student entries', function () {
     rptVisitor($w, '2026-11-25 07:00');
     rptEntry($w, $student, '2026-11-27 07:00', ['status' => GateStatus::ApprovedFlaggedUniform]);
 
-    $totals = app(AttendanceReport::class)->totals(rptEveryone(), rptWeek(), AttendanceMode::OnTime);
+    $totals = app(AttendanceReport::class)->totals(rptEveryone(), rptWeek());
 
     expect($totals['present'])->toBe(1);
 });
@@ -192,7 +210,7 @@ it('counts only the school days of each level', function () {
     rptEntry($w, $college, '2026-11-28 07:00');
     rptEntry($w, $college, '2026-11-29 07:00');
 
-    $totals = app(AttendanceReport::class)->totals(rptEveryone(), rptWeek(), AttendanceMode::OnTime);
+    $totals = app(AttendanceReport::class)->totals(rptEveryone(), rptWeek());
 
     expect($totals['present'])->toBe(2);
 });
@@ -205,7 +223,7 @@ it('uses Manila day boundaries, not UTC ones', function () {
     rptEntry($w, rptStudent($w['college']), '2026-11-23 23:50');
     rptEntry($w, rptStudent($w['college']), '2026-11-25 00:01');
 
-    $totals = app(AttendanceReport::class)->totals(rptEveryone(), $period, AttendanceMode::OnTime);
+    $totals = app(AttendanceReport::class)->totals(rptEveryone(), $period);
 
     expect($totals['present'])->toBe(2);
 });
@@ -218,7 +236,7 @@ it('counts only the students in the scope it is given', function () {
     rptEntry($w, $outOfScope, '2026-11-23 07:00');
 
     $totals = app(AttendanceReport::class)->totals(
-        Student::query()->whereKey($inScope->id), rptWeek(), AttendanceMode::OnTime
+        Student::query()->whereKey($inScope->id), rptWeek()
     );
 
     expect($totals['present'])->toBe(1);
@@ -235,7 +253,7 @@ it('lists students alphabetically with their own counts', function () {
     rptEntry($w, $bautista, '2026-11-23 07:00');
     rptEntry($w, $zamora, '2026-11-23 07:00');
 
-    $records = app(AttendanceReport::class)->records(rptEveryone(), rptWeek(), AttendanceMode::OnTime, 3);
+    $records = app(AttendanceReport::class)->records(rptEveryone(), rptWeek(), 3);
 
     expect($records['total'])->toBe(4)
         ->and(array_column($records['rows'], 'name'))->toBe(['ALCANTARA, JOSHUA', 'BAUTISTA, MARIA', 'CRUZ, DANIEL'])
@@ -249,9 +267,9 @@ it('gives stable mock absences that add up to the card', function () {
     }
     $report = app(AttendanceReport::class);
 
-    $first = $report->totals(rptEveryone(), rptWeek(), AttendanceMode::OnTime)['absent'];
-    $second = $report->totals(rptEveryone(), rptWeek(), AttendanceMode::OnTime)['absent'];
-    $rows = $report->records(rptEveryone(), rptWeek(), AttendanceMode::OnTime, 50)['rows'];
+    $first = $report->totals(rptEveryone(), rptWeek())['absent'];
+    $second = $report->totals(rptEveryone(), rptWeek())['absent'];
+    $rows = $report->records(rptEveryone(), rptWeek(), 50)['rows'];
 
     expect($second)->toBe($first)
         ->and(array_sum(array_column($rows, 'absent')))->toBe($first);
@@ -381,10 +399,9 @@ it('builds the faculty page data from the mock scope only', function () {
     $w = rptWorld();
     rptSeedWeek($w);
 
-    $data = app(DashboardReports::class)->faculty(rptWeek(), AttendanceMode::OnTime);
+    $data = app(DashboardReports::class)->faculty(rptWeek());
 
     expect($data['period']['key'])->toBe('weekly')
-        ->and($data['mode'])->toBe('on_time')
         ->and($data['cards']['present'])->toBe(3)
         ->and($data['cards']['late'])->toBe(0)
         ->and($data['absent_is_mock'])->toBeTrue()
@@ -398,7 +415,7 @@ it('builds the admin page data for the whole school', function () {
     $w = rptWorld();
     rptSeedWeek($w);
 
-    $data = app(DashboardReports::class)->admin(rptWeek(), AttendanceMode::OnTime);
+    $data = app(DashboardReports::class)->admin(rptWeek());
 
     expect($data['cards']['present'])->toBe(4)
         ->and($data['chart']['total'])->toBe(2)

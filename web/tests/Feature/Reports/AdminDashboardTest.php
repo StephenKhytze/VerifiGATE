@@ -13,7 +13,6 @@ beforeEach(function () {
     $this->withoutVite();
 
     config([
-        'verifigate.reports.attendance_mode' => 'on_time',
         'verifigate.reports.mock.role' => 'faculty',
         'verifigate.reports.mock.admin' => ['name' => 'Ms. Schuyler', 'title' => 'Admin'],
         'verifigate.reports.mock.faculty' => ['name' => 'Sir Kyle', 'title' => 'Faculty', 'program' => 'BSIT', 'year' => 1],
@@ -61,22 +60,18 @@ it('renders the admin page with the school-wide data', function () {
             ->where('occupancy.college', 0));
 });
 
-it('applies the same period and test-mode rules as the faculty page', function () {
+it('applies the same period rules as the faculty page and hides test controls in production', function () {
     $user = adUser();
 
-    $this->actingAs($user)->get('/dashboard/admin?period=monthly&mode=late')
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('dashboard.period.key', 'monthly')
-            ->where('dashboard.mode', 'late'));
-    $this->actingAs($user)->get('/dashboard/admin?period=yearly&mode=nonsense')
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('dashboard.period.key', 'weekly')
-            ->where('dashboard.mode', 'on_time'));
+    $this->actingAs($user)->get('/dashboard/admin?period=monthly')
+        ->assertInertia(fn (Assert $page) => $page->where('dashboard.period.key', 'monthly'));
+    $this->actingAs($user)->get('/dashboard/admin?period=yearly')
+        ->assertInertia(fn (Assert $page) => $page->where('dashboard.period.key', 'weekly'));
 
     app()->detectEnvironment(fn () => 'production');
 
-    $this->actingAs($user)->get('/dashboard/admin?mode=late')
-        ->assertInertia(fn (Assert $page) => $page->where('dashboard.mode', 'on_time')->where('testControls', false));
+    $this->actingAs($user)->get('/dashboard/admin')
+        ->assertInertia(fn (Assert $page) => $page->where('testControls', false));
 });
 
 it('reloads only the occupancy when the page polls', function () {

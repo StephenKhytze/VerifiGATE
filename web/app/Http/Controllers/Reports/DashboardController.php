@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Reports;
 
-use App\Enums\Reports\AttendanceMode;
 use App\Enums\Reports\Period;
 use App\Http\Controllers\Controller;
 use App\Services\Reports\DashboardReports;
@@ -28,7 +27,7 @@ class DashboardController extends Controller
 
         return Inertia::render('reports/faculty', [
             'viewer' => $this->viewer('faculty'),
-            'dashboard' => $reports->faculty($period, $this->mode($request)),
+            'dashboard' => $reports->faculty($period),
             'testControls' => $this->testControlsEnabled(),
         ]);
     }
@@ -36,14 +35,13 @@ class DashboardController extends Controller
     public function admin(Request $request, DashboardReports $reports): Response
     {
         $period = ReportPeriod::for(Period::fromInput($this->queryString($request, 'period')));
-        $mode = $this->mode($request);
 
         return Inertia::render('reports/admin', [
             'viewer' => $this->viewer('admin'),
             'testControls' => $this->testControlsEnabled(),
             // Closures are only evaluated when requested, so the 30-second occupancy poll
             // does not recompute the whole report.
-            'dashboard' => fn () => $reports->admin($period, $mode),
+            'dashboard' => fn () => $reports->admin($period),
             'occupancy' => fn () => $reports->occupancy(),
         ]);
     }
@@ -53,18 +51,11 @@ class DashboardController extends Controller
         $period = ReportPeriod::for(Period::fromInput($this->queryString($request, 'period')));
 
         return Inertia::render('reports/print', [
-            'report' => $reports->printable($role, $period, $this->mode($request), $this->viewer($role)),
+            'report' => $reports->printable($role, $period, $this->viewer($role)),
         ]);
     }
 
-    /** The late toggle is a test control: it is ignored in production. */
-    private function mode(Request $request): AttendanceMode
-    {
-        return $this->testControlsEnabled()
-            ? AttendanceMode::fromInput($this->queryString($request, 'mode'))
-            : AttendanceMode::fromConfig();
-    }
-
+    /** Development-only controls (the View as switch). Hidden in production. */
     private function testControlsEnabled(): bool
     {
         return ! app()->isProduction();

@@ -18,7 +18,6 @@ beforeEach(function () {
     $this->withoutVite();
 
     config([
-        'verifigate.reports.attendance_mode' => 'on_time',
         'verifigate.reports.mock.faculty' => ['name' => 'Sir Kyle', 'title' => 'Faculty', 'program' => 'BSIT', 'year' => 1],
     ]);
 });
@@ -46,7 +45,6 @@ it('renders the faculty page with the weekly report by default', function () {
             ->where('viewer.name', 'Sir Kyle')
             ->where('viewer.role', 'faculty')
             ->where('dashboard.period.key', 'weekly')
-            ->where('dashboard.mode', 'on_time')
             ->where('dashboard.cards.present', 0)
             ->where('dashboard.records.total', 0)
             ->has('dashboard.chart.series', 6)
@@ -66,16 +64,16 @@ it('honours the period in the URL and falls back to weekly for bad input', funct
         ->assertInertia(fn (Assert $page) => $page->where('dashboard.period.key', 'weekly'));
 });
 
-it('honours the test mode outside production only', function () {
+it('hides the test controls in production', function () {
     $user = fdUser();
 
-    $this->actingAs($user)->get('/dashboard/faculty?mode=late')
-        ->assertInertia(fn (Assert $page) => $page->where('dashboard.mode', 'late')->where('testControls', true));
+    $this->actingAs($user)->get('/dashboard/faculty')
+        ->assertInertia(fn (Assert $page) => $page->where('testControls', true));
 
     app()->detectEnvironment(fn () => 'production');
 
-    $this->actingAs($user)->get('/dashboard/faculty?mode=late')
-        ->assertInertia(fn (Assert $page) => $page->where('dashboard.mode', 'on_time')->where('testControls', false));
+    $this->actingAs($user)->get('/dashboard/faculty')
+        ->assertInertia(fn (Assert $page) => $page->where('testControls', false));
 });
 
 it('shows only the students of the mock faculty scope', function () {

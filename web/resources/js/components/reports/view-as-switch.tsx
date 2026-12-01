@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { GRAY, NAVY } from '@/components/reports/colors';
-import type { AttendanceMode, PeriodKey, Viewer } from '@/types/reports';
+import type { PeriodKey, Viewer } from '@/types/reports';
 
 const ROLES: { value: Viewer['role']; label: string }[] = [
     { value: 'faculty', label: 'Faculty' },
@@ -10,13 +10,12 @@ const ROLES: { value: Viewer['role']; label: string }[] = [
 type Props = {
     role: Viewer['role'];
     period: PeriodKey;
-    mode: AttendanceMode;
 };
 
-export default function ViewAsSwitch({ role, period, mode }: Props) {
+export default function ViewAsSwitch({ role, period }: Props) {
     function switchTo(next: Viewer['role']) {
         if (next !== role) {
-            router.get(`/dashboard/${next}`, { period, mode });
+            router.get(`/dashboard/${next}`, { period });
         }
     }
 

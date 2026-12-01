@@ -20,7 +20,6 @@ beforeEach(function () {
     $this->withoutVite();
 
     config([
-        'verifigate.reports.attendance_mode' => 'on_time',
         'verifigate.reports.mock.admin' => ['name' => 'Ms. Schuyler', 'title' => 'Admin'],
         'verifigate.reports.mock.faculty' => ['name' => 'Sir Kyle', 'title' => 'Faculty', 'program' => 'BSIT', 'year' => 1],
     ]);
@@ -90,7 +89,6 @@ it('prints the faculty report for the mock faculty scope', function () {
             ->where('report.prepared_by.name', 'Sir Kyle')
             ->where('report.prepared_by.title', 'Faculty')
             ->where('report.period.key', 'weekly')
-            ->where('report.mode_note', null)
             ->has('report.generated_at')
             ->has('report.chart.series', 6)
             ->missing('report.occupancy')
@@ -117,12 +115,6 @@ it('leaves out mock data and the hard-coded panels', function () {
             ->missing('report.absent_is_mock')
             ->missing('report.event')
             ->missing('report.exceptions'));
-});
-
-it('notes the late test mode on the report', function () {
-    $this->actingAs(User::factory()->create())->get('/dashboard/faculty/print?mode=late')
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('report.mode_note', 'Test mode: every entry is counted as Late.'));
 });
 
 it('lists the ten students with the most violations, most first', function () {

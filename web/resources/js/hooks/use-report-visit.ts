@@ -1,23 +1,17 @@
 import { router } from '@inertiajs/react';
 import { useRef, useState } from 'react';
-import type { AttendanceMode, PeriodKey } from '@/types/reports';
+import type { PeriodKey } from '@/types/reports';
 
-/** Reloads only the report data for a new period or test mode, and tracks loading and failure. */
-export function useReportVisit(
-    url: string,
-    current: { period: PeriodKey; mode: AttendanceMode },
-) {
+/** Reloads only the report data for a new period, and tracks loading and failure. */
+export function useReportVisit(url: string, current: { period: PeriodKey }) {
     const [loading, setLoading] = useState(false);
     const [failed, setFailed] = useState(false);
     const succeeded = useRef(false);
 
-    function visit(next: { period?: PeriodKey; mode?: AttendanceMode }) {
+    function visit(next: { period?: PeriodKey }) {
         router.get(
             url,
-            {
-                period: next.period ?? current.period,
-                mode: next.mode ?? current.mode,
-            },
+            { period: next.period ?? current.period },
             {
                 only: ['dashboard'],
                 preserveScroll: true,

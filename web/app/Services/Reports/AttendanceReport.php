@@ -2,12 +2,12 @@
 
 namespace App\Services\Reports;
 
+use App\Enums\Gate\AttendanceStatus;
 use App\Enums\Gate\Direction;
 use App\Enums\Gate\GateStatus;
 use App\Enums\Gate\PersonType;
-use App\Enums\Reports\AttendanceMode;
-use App\Support\SchoolClock;
 use App\Models\Student;
+use App\Support\SchoolClock;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -20,14 +20,14 @@ final class AttendanceReport
     }
 
     /** @return array{present: int, late: int, absent: int} */
-    public function totals(Builder $students, ReportPeriod $period, AttendanceMode $mode): array
+    public function totals(Builder $students, ReportPeriod $period): array
     {
-        $days = array_sum($this->attendedDays($students, $period));
+        $days = $this->days($students, $period);
         $ids = (clone $students)->pluck('students.id')->all();
 
         return [
-            'present' => $mode === AttendanceMode::OnTime ? $days : 0,
-            'late' => $mode === AttendanceMode::Late ? $days : 0,
+            'present' => array_sum(array_column($days, 'present')),
+            'late' => array_sum(array_column($days, 'late')),
             'absent' => array_sum($this->absence->forStudents($ids, $period)),
         ];
     }
@@ -37,25 +37,21 @@ final class AttendanceReport
      *
      * @return array{rows: list<array<string, mixed>>, total: int}
      */
-    public function records(Builder $students, ReportPeriod $period, AttendanceMode $mode, int $limit): array
+    public function records(Builder $students, ReportPeriod $period, int $limit): array
     {
         $page = (clone $students)->orderBy('last_name')->orderBy('first_name')->limit($limit)->get();
         $ids = $page->pluck('id')->all();
-        $attended = $this->attendedDays($students, $period, $ids);
+        $days = $this->days($students, $period, $ids);
         $absent = $this->absence->forStudents($ids, $period);
 
-        $rows = $page->map(function ($student) use ($attended, $absent, $mode) {
-            $days = $attended[$student->id] ?? 0;
-
-            return [
-                'id' => $student->id,
-                'name' => $student->displayName(),
-                'student_number' => $student->student_number,
-                'present' => $mode === AttendanceMode::OnTime ? $days : 0,
-                'absent' => $absent[$student->id] ?? 0,
-                'late' => $mode === AttendanceMode::Late ? $days : 0,
-            ];
-        })->values()->all();
+        $rows = $page->map(fn ($student) => [
+            'id' => $student->id,
+            'name' => $student->displayName(),
+            'student_number' => $student->student_number,
+            'present' => $days[$student->id]['present'] ?? 0,
+            'absent' => $absent[$student->id] ?? 0,
+            'late' => $days[$student->id]['late'] ?? 0,
+        ])->values()->all();
 
         return ['rows' => $rows, 'total' => (clone $students)->count()];
     }
@@ -66,35 +62,32 @@ final class AttendanceReport
      * @param list<int> $ids
      * @return list<array<string, mixed>>
      */
-    public function rowsFor(array $ids, ReportPeriod $period, AttendanceMode $mode): array
+    public function rowsFor(array $ids, ReportPeriod $period): array
     {
         if ($ids === []) {
             return [];
         }
 
         $students = Student::query()->whereIn('id', $ids)->get()->keyBy('id');
-        $attended = $this->attendedDays(Student::query()->whereIn('students.id', $ids), $period);
+        $days = $this->days(Student::query()->whereIn('students.id', $ids), $period);
 
-        return array_map(function (int $id) use ($students, $attended, $mode) {
-            $days = $attended[$id] ?? 0;
-
-            return [
-                'id' => $id,
-                'name' => $students[$id]->displayName(),
-                'student_number' => $students[$id]->student_number,
-                'present' => $mode === AttendanceMode::OnTime ? $days : 0,
-                'late' => $mode === AttendanceMode::Late ? $days : 0,
-            ];
-        }, $ids);
+        return array_map(fn (int $id) => [
+            'id' => $id,
+            'name' => $students[$id]->displayName(),
+            'student_number' => $students[$id]->student_number,
+            'present' => $days[$id]['present'] ?? 0,
+            'late' => $days[$id]['late'] ?? 0,
+        ], $ids);
     }
 
     /**
-     * School days with at least one approved entry, per student id.
+     * School days with an approved entry, per student id. The first approved entry of a day
+     * decides whether that day is Present (on time, or no status) or Late.
      *
      * @param list<int>|null $onlyIds
-     * @return array<int, int>
+     * @return array<int, array{present: int, late: int}>
      */
-    private function attendedDays(Builder $students, ReportPeriod $period, ?array $onlyIds = null): array
+    private function days(Builder $students, ReportPeriod $period, ?array $onlyIds = null): array
     {
         $query = DB::table('gate_events')
             ->join('students', 'students.id', '=', 'gate_events.student_id')
@@ -104,22 +97,32 @@ final class AttendanceReport
             ->whereIn('gate_events.status', self::APPROVED)
             ->where('gate_events.scanned_at', '>=', $period->queryStart())
             ->where('gate_events.scanned_at', '<', $period->queryEnd())
-            ->whereIn('gate_events.student_id', (clone $students)->select('students.id'));
+            ->whereIn('gate_events.student_id', (clone $students)->select('students.id'))
+            ->orderBy('gate_events.scanned_at')
+            ->orderBy('gate_events.id');
 
         if ($onlyIds !== null) {
             $query->whereIn('gate_events.student_id', $onlyIds);
         }
 
-        $seen = [];
-        foreach ($query->get(['gate_events.student_id', 'gate_events.scanned_at', 'sections.level']) as $row) {
+        $first = [];
+        foreach ($query->get(['gate_events.student_id', 'gate_events.scanned_at', 'gate_events.attendance_status', 'sections.level']) as $row) {
             $local = SchoolClock::fromDatabase($row->scanned_at);
             $schoolDays = config("verifigate.reports.school_days.{$row->level}", [1, 2, 3, 4, 5]);
 
-            if (in_array($local->dayOfWeekIso, $schoolDays, true)) {
-                $seen[$row->student_id][$local->format('Y-m-d')] = true;
+            if (! in_array($local->dayOfWeekIso, $schoolDays, true)) {
+                continue;
             }
+
+            $first[$row->student_id][$local->format('Y-m-d')] ??= $row->attendance_status === AttendanceStatus::Late->value;
         }
 
-        return array_map('count', $seen);
+        $counts = [];
+        foreach ($first as $id => $perDay) {
+            $late = count(array_filter($perDay));
+            $counts[$id] = ['present' => count($perDay) - $late, 'late' => $late];
+        }
+
+        return $counts;
     }
 }

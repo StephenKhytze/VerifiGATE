@@ -20,6 +20,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use App\Enums\Gate\AttendanceStatus;
 
 /**
  * Fake attendance history for the dashboards: five weeks of entries for every active student,
@@ -137,7 +138,7 @@ class DashboardDemoSeeder extends Seeder
         $students = Student::query()
             ->where('enrollment_status', 'active')
             ->whereHas('section', fn ($section) => $section->where('school_year_id', $year->id))
-            ->with('section')
+            ->with('section.program')
             ->get();
 
         $guardUserId = User::query()->value('id');
@@ -148,13 +149,14 @@ class DashboardDemoSeeder extends Seeder
             $day = $today->copy()->subDays($back);
 
             foreach ($students as $student) {
-                $schoolDays = config("verifigate.reports.school_days.{$student->section->level}", [1, 2, 3, 4, 5]);
+                $level = $student->section->level;
+                $schoolDays = config("verifigate.reports.school_days.{$level}", [1, 2, 3, 4, 5]);
 
                 if (! in_array($day->dayOfWeekIso, $schoolDays, true) || mt_rand(1, 100) > 92) {
                     continue;
                 }
 
-                $arrival = $day->copy()->addMinutes(mt_rand(390, 510));   // 6:30am to 8:30am
+                $arrival = $day->copy()->addMinutes($this->arrivalMinutes($level));
                 if ($arrival->gt($now)) {
                     continue;
                 }
@@ -164,6 +166,41 @@ class DashboardDemoSeeder extends Seeder
 
             $this->visitorEntries($year, $day, $now, $guardUserId);
         }
+    }
+
+    /** Minutes after midnight. JHS and SHS mostly arrive by the cutoff; College arrives any time in a wide window. */
+    private function arrivalMinutes(string $level): int
+    {
+        if ($level === 'college') {
+            return mt_rand(420, 600);   // 7:00am to 10:00am
+        }
+
+        [$hours, $minutes] = array_map('intval', explode(':', (string) config('verifigate.reports.demo_late_after', '07:15')));
+        $cutoff = $hours * 60 + $minutes;
+
+        return mt_rand(1, 100) <= 13
+            ? mt_rand($cutoff + 1, $cutoff + 45)    // after the cutoff: late
+            : mt_rand($cutoff - 60, $cutoff);       // up to the cutoff: on time
+    }
+
+    /**
+     * JHS and SHS: late after the demo cutoff. College has no fixed arrival time, so a share
+     * is stamped late as a "late to class" stand-in, more for the mock faculty's students.
+     */
+    private function attendanceStatus(Student $student, CarbonInterface $arrival, CarbonInterface $day): AttendanceStatus
+    {
+        $section = $student->section;
+
+        if ($section->level === 'college') {
+            $mock = config('verifigate.reports.mock.faculty');
+            $handled = (int) $section->year_or_grade === (int) $mock['year'] && $section->program?->code === $mock['program'];
+
+            return mt_rand(1, 100) <= ($handled ? 25 : 8) ? AttendanceStatus::Late : AttendanceStatus::OnTime;
+        }
+
+        $cutoff = $day->copy()->setTimeFromTimeString((string) config('verifigate.reports.demo_late_after', '07:15'));
+
+        return $arrival->gt($cutoff) ? AttendanceStatus::Late : AttendanceStatus::OnTime;
     }
 
     private function studentEntry(
@@ -206,6 +243,7 @@ class DashboardDemoSeeder extends Seeder
             'decided_by' => $byGuard ? DecidedBy::Guard : DecidedBy::System,
             'guard_user_id' => $byGuard ? $guardUserId : null,
             'verification_method' => $registrationCard ? VerificationMethod::RegistrationCard : VerificationMethod::OcrAuto,
+            'attendance_status' => $this->attendanceStatus($student, $arrival, $day),
             'scan_attempts' => 1,
             'ocr_confidence' => $registrationCard ? null : mt_rand(9200, 9900) / 100,
             'match_score' => $registrationCard ? null : mt_rand(9000, 10000) / 100,

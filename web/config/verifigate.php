@@ -52,16 +52,15 @@ return [
         // School days are Manila days; queries convert to app.timezone
         'timezone' => 'Asia/Manila',
 
-        // TEMPORARY test control until class schedules exist:
-        // on_time = every entry counts as Present, late = every entry counts as Late
-        'attendance_mode' => env('ATTENDANCE_MODE', 'on_time'),
-
         // ISO weekdays that are school days per level (1 = Monday ... 7 = Sunday)
         'school_days' => [
             'junior_high' => [1, 2, 3, 4, 5],
             'senior_high' => [1, 2, 3, 4, 5],
             'college' => [1, 2, 3, 4, 5, 6],
         ],
+
+        // Demo data only: JHS and SHS arrivals after this Manila time are stamped late
+        'demo_late_after' => '07:15',
 
         // Flag reasons that count as incidents (chart and Uniform Violations card)
         'incident_flags' => ['uniform_non_compliant'],
@@ -73,6 +72,6 @@ return [
             'admin' => ['name' => 'Ms. Schuyler', 'title' => 'Admin'],
         ],
     ],
-    
+
     'crop_url' => env('CROP_URL', 'http://127.0.0.1:8003'),
 ];
