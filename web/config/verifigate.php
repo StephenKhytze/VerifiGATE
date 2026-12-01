@@ -73,5 +73,32 @@ return [
         ],
     ],
 
+    'accounts' => [
+        // Shipped role defaults (permission keys; '*' = every permission).
+        // Role-level edits live in the role_permissions table and win over this baseline.
+        'role_defaults' => [
+            'admin' => ['*'],
+            'faculty' => [
+                'student_records.view',
+                'student_records.export',
+                'events.view',
+                'attendance.mark',
+                'classes.view',
+                'reports.faculty_dashboard',
+                'reports.export',
+            ],
+            'guard' => [
+                'gate.guard_screen',
+                'gate.manual_entry',
+                'gate.turnstile',
+                'visitors.view',
+                'visitors.authorize_pickup',
+                'events.view',
+                'events.entry',
+                'notifications.view',
+            ],
+        ],
+    ],
+
     'crop_url' => env('CROP_URL', 'http://127.0.0.1:8003'),
 ];

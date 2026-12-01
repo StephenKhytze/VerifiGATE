@@ -16,6 +16,9 @@ use App\Services\Reports\FacultyStudentScope;
 use App\Services\Reports\MockFacultyStudentScope;
 use App\Services\Reports\AbsenceProvider;
 use App\Services\Reports\MockAbsenceProvider;
+use App\Models\Employee;
+use App\Models\Faculty;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use InvalidArgumentException;
 
 class AppServiceProvider extends ServiceProvider
@@ -43,6 +46,11 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+
+        Relation::morphMap([
+            'faculty' => Faculty::class,
+            'employee' => Employee::class,
+        ]);
     }
 
     /**
