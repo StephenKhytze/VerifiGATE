@@ -64,7 +64,10 @@ export default function AttendanceToggle({
                         className="px-4 py-2 text-lg disabled:opacity-60"
                         style={
                             attendance.mode === option.value
-                                ? { backgroundColor: option.color, color: '#fff' }
+                                ? {
+                                      backgroundColor: option.color,
+                                      color: '#fff',
+                                  }
                                 : undefined
                         }
                     >

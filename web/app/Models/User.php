@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * @property int $id
@@ -64,9 +65,16 @@ class User extends Authenticatable
         return $this->deactivated_at === null;
     }
 
-    public function hasPermission(Permission $permission): bool
+    /** @return Collection<int, Permission> */
+    public function effectivePermissions(): Collection
     {
         return $this->isActive()
-            && app(PermissionResolver::class)->effective($this)->contains($permission);
+            ? app(PermissionResolver::class)->effective($this)
+            : collect();
+    }
+
+    public function hasPermission(Permission $permission): bool
+    {
+        return $this->effectivePermissions()->contains($permission);
     }
 }

@@ -19,6 +19,9 @@ use App\Services\Reports\MockAbsenceProvider;
 use App\Models\Employee;
 use App\Models\Faculty;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use App\Enums\Accounts\Permission;
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
 
 class AppServiceProvider extends ServiceProvider
@@ -40,17 +43,28 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(AbsenceProvider::class, MockAbsenceProvider::class);
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->configurePermissions();
 
         Relation::morphMap([
             'faculty' => Faculty::class,
             'employee' => Employee::class,
         ]);
+    }
+
+    /**
+     * One Gate ability per permission key, e.g. can:accounts.view.
+     */
+    protected function configurePermissions(): void
+    {
+        foreach (Permission::cases() as $permission) {
+            Gate::define(
+                $permission->value,
+                fn (User $user) => $user->hasPermission($permission),
+            );
+        }
     }
 
     /**
