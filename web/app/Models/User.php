@@ -77,4 +77,10 @@ class User extends Authenticatable
     {
         return $this->effectivePermissions()->contains($permission);
     }
+
+    /** The owner's "LAST, FIRST M." name, or the account's own name when it has no owner. */
+    public function ownerName(): string
+    {
+        return $this->owner?->displayName() ?? $this->name;
+    }
 }

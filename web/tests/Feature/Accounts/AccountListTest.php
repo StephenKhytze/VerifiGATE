@@ -9,8 +9,6 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
     $this->withoutVite();
-    // The accounts page is built in Stage 4.
-    config(['inertia.testing.ensure_pages_exist' => false]);
 
     $this->viewer = User::factory()->admin()->create([
         'username' => 'viewer',

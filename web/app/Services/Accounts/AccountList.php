@@ -6,6 +6,7 @@ use App\Enums\Accounts\AccountSort;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\JoinClause;
+use App\Support\SearchTerm;
 
 class AccountList
 {
@@ -72,7 +73,7 @@ class AccountList
         }
 
         foreach ($filters->words() as $word) {
-            $like = '%'.addcslashes($word, '\\%_').'%';
+            $like = SearchTerm::like($word);
 
             $query->where(function (Builder $group) use ($like) {
                 foreach (self::SEARCH_COLUMNS as $column) {
@@ -107,7 +108,7 @@ class AccountList
         return [
             'id' => $user->id,
             'username' => $user->username,
-            'owner' => $user->owner?->displayName() ?? $user->name,
+            'owner' => $user->ownerName(),
             'account_type' => $user->account_type->value,
             'is_active' => $user->isActive(),
             'is_self' => $user->is($viewer),

@@ -26,6 +26,8 @@ void createInertiaApp({
                 return null;
             case name.startsWith('reports/'):
                 return ReportsLayout;
+            case name.startsWith('accounts/'):
+                return ReportsLayout;
             default:
                 return AppLayout;
         }
