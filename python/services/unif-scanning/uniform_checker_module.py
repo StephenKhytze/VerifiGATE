@@ -68,8 +68,6 @@ processor = CLIPProcessor.from_pretrained(model_id)
 model = CLIPModel.from_pretrained(model_id)
 
 # TODO: test with actual uniforms and improve prompts
-# TODO: activate piercing check for men
-# TODO: improve prompts
 PIERCING_RULES = {
   "inappropriate": [
     "A close-up photo of a man's head wearing a metal earring",
@@ -132,9 +130,7 @@ UNIFORM_RULES = {
 # ---
 running = True
 cap = None
-# lock = threading.Lock()
 freeze_frame = None
-# prev_time = 0 # for fps
 frame_timestamp_ms = 0 # for motion smoothing and so it works with RunningMode.VIDEO
 latest_frame_bytes = None
 
@@ -144,7 +140,7 @@ clip_frame = None
 head_crop_frame = None
 
 def capture_camera():
-  global freeze_frame, frame_timestamp_ms, latest_frame_bytes, running, cap, clip_frame
+  global freeze_frame, frame_timestamp_ms, latest_frame_bytes, running, cap, clip_frame, head_crop_frame
 
   try:
     display_frame = None
@@ -169,9 +165,6 @@ def capture_camera():
           time.sleep(0.01)
           continue
 
-        # flip frame
-        frame = cv2.flip(frame, 1)
-
         # mediapipe/pose estimation
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
@@ -193,37 +186,14 @@ def capture_camera():
           nose_norm_coords = landmarks[0]
           l_foot_norm_coords, r_foot_norm_coords = landmarks[31], landmarks[32]
 
-          # # ---
-          # # earrings/piercings checking (male students)
-          # # ---
-          # # get landmarks of ears and shoulders
-
-          # l_ear_norm_coords, r_ear_norm_coords = landmarks[7], landmarks[8]
-          # l_shoulder_norm_coords, r_shoulder_norm_coords = landmarks[11], landmarks[12]
-
-          # # calculate space taken up by head in frame
-          # head_x_norm_coords = [l_ear_norm_coords.x, r_ear_norm_coords.x, nose_norm_coords.x]
-          # head_y_min = min(l_ear_norm_coords.y, r_ear_norm_coords.y)
-          # head_y_max = min(l_shoulder_norm_coords.y, r_shoulder_norm_coords.y)
-
-          # # draw circles over landmarks (debugging)
-          # # landmarks_norm_coords_array = (nose_norm_coords, l_foot_norm_coords, r_foot_norm_coords)
-          # # for landmark in landmarks_norm_coords_array:
-          # #   landmark_x = int(landmark.x * width)
-          # #   landmark_y = int(landmark.y * height)
-          # #   cv2.circle(frame, (landmark_x, landmark_y), 20, (0, 255, 0), -1) 
-
           # calculate space taken up by body in frame
           highest_foot_landmark = max(l_foot_norm_coords.y, r_foot_norm_coords.y)
           body_ratio = highest_foot_landmark - nose_norm_coords.y
-          # show percentage of frame taken up by body (debugging)
-          # cv2.putText(frame, "Body takes up " + f"{body_ratio:.2f}" + "% of frame", (50, 50), cv2.FONT_HERSHEY_SIMPLEX, 2, (255, 0, 0), 2)
 
           # freeze frame once full body is in frame
           low_threshold = 0.70
           high_threshold = 0.80
           if low_threshold < body_ratio < high_threshold:
-            # cv2.putText(frame, "VALID", (50, 50), cv2.FONT_HERSHEY_SIMPLEX, 2, (0, 255, 0), 2)
             freeze_frame = frame.copy()
 
             # ---
@@ -253,44 +223,9 @@ def capture_camera():
             # slice the frame array [x-range, y-range] for CLIP
             if x_max > x_min and y_max > y_min:
               clip_frame = frame[y_min:y_max, x_min:x_max].copy()
-
-              # #show cropped frame (debugging)
-              # cv2.imshow("Student Cropped Image", clip_frame)
             else:
               print("Bounding box invalid, skipping crop.")
 
-            # # ---
-            # # earrings/piercings checking (male students)
-            # # ---
-            # # convert to pixel coords
-            # hd_x_min, hd_x_max = int(min(head_x_norm_coords) * width), int(min(head_x_norm_coords) * width)
-            # hd_y_min, hd_y_max = int(head_y_min * height), int(head_y_max * height)
-      
-            # # add padding
-            # hd_padding_ratio_x = 0.08
-            # hd_padding_ratio_top = 0.10
-            # hd_padding_x = int(width * hd_padding_ratio_x)
-            # hd_padding_top = int(height * hd_padding_ratio_top)
-      
-            # hd_x_min = max(0, hd_x_min - hd_padding_x)
-            # hd_y_min = max(0, hd_y_min - hd_padding_top)
-            # hd_x_max = min(width, hd_x_max + hd_padding_top)
-            # hd_y_max = min(height, hd_y_max)
-      
-            # if hd_x_max > hd_x_min and hd_y_max > hd_y_min:
-            #   head_crop_frame = frame[hd_y_min:hd_y_max, hd_x_min:hd_x_max].copy()
-            #   #show cropped frame (debugging)
-            #   cv2.imshow("Head Cropped Image", head_crop_frame)
-            # else:
-            #   print("Bounding box invalid, skipping crop.")
-
-
-          # # draw points on landmarks (debugging)
-          # for pose in result.pose_landmarks:
-          #   for landmark in pose:
-          #     x = int(landmark.x * width)
-          #     y = int(landmark.y * height)
-          #     cv2.circle(frame, (x, y), 5, (0, 255, 0), -1)
         display_frame = frame    
 
       # ---
@@ -315,7 +250,7 @@ async def lifespan(app: FastAPI):
   global cap, running
 
   # clip warmup
-  print(f"[UNIF. CHECKER MODULE] Warming up CLIP...")
+  print(f"[UNIF. CHECKER] Warming up CLIP...")
   warmup_start = time.time()
 
   warmup_image = Image.new("RGB", (224, 224), color="black")
@@ -325,7 +260,7 @@ async def lifespan(app: FastAPI):
     warmup_inputs = processor(text=all_rule_prompts, images=warmup_image, return_tensors="pt", padding=True)
     model(**warmup_inputs)
 
-  print(f"[UNIF. CHECKER MODULE] CLIP warmup completed in {time.time() - warmup_start:.2f}s.")
+  print(f"[UNIF. CHECKER] CLIP warmup completed in {time.time() - warmup_start:.2f}s.")
 
   # start cam (configurable via UNIF_CAMERA_INDEX: supports camera index or video file path)
   cam_source = os.environ.get("UNIF_CAMERA_INDEX", "0")
@@ -387,7 +322,7 @@ async def generate_frames():
   except asyncio.CancelledError:
     pass
   finally:
-    print("A client stream disconnected")
+    print("[UNIF. CHECKER] A client stream disconnected")
 
 # ---
 # fast api endpoints
@@ -455,7 +390,7 @@ def scan_id(
     attire_prompts = inapp_prompts + app_prompts
     inapp_count = len(inapp_prompts)
 
-    rgb_clip_image = cv2.cvtColor(cv2.flip(target_frame, 1), cv2.COLOR_BGR2RGB)
+    rgb_clip_image = cv2.cvtColor(target_frame, cv2.COLOR_BGR2RGB)
     pli_image = Image.fromarray(rgb_clip_image)
 
     inputs = processor(text=attire_prompts, images=pli_image, return_tensors="pt", padding=True)
@@ -480,7 +415,7 @@ def scan_id(
     # record time taken (debugging)
     process_time = time.time() - start_time
 
-    print(f"\n Process completed in {process_time:.2f} seconds")
+    print(f"\n [UNIF. CHECKER] Process completed in {process_time:.2f} seconds")
     print("\n--- SCORE SUMMARY ---")
     print(f"Total appropriate probability: {appropriate_prob * 100:.2f}%")
     print(f"Total inappropriate probability: {inappropriate_prob * 100:.2f}%")
@@ -505,7 +440,10 @@ def scan_id(
         print(f"APPROVED: Compliant attire ({appropriate_prob * 100:.2f}%).")
         status = "compliant"
 
-    cached_scan_result = {"status": status, "confidence": float(highest_confidence * 100)}
+    cached_scan_result = {
+      "status": status, 
+      "confidence": float(highest_confidence * 100)
+    }
 
     last_processed_frame = target_frame
 

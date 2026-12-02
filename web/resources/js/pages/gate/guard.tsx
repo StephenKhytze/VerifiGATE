@@ -164,7 +164,7 @@ function Review({
                                 type="button"
                                 disabled={busy || !card.can_approve}
                                 onClick={() => decide('approve')}
-                                className="flex h-16 items-center justify-center rounded-2xl text-white shadow disabled:opacity-40"
+                                className="flex h-16 items-center justify-center rounded-2xl text-white shadow disabled:opacity-40 cursor-pointer"
                                 style={{ backgroundColor: GREEN }}
                                 aria-label="Approve entry"
                             >
@@ -174,7 +174,7 @@ function Review({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => decide('deny')}
-                                className="flex h-16 items-center justify-center rounded-2xl text-white shadow disabled:opacity-40"
+                                className="flex h-16 items-center justify-center rounded-2xl text-white shadow disabled:opacity-40 cursor-pointer"
                                 style={{ backgroundColor: RED }}
                                 aria-label="Deny entry"
                             >
