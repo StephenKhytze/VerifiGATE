@@ -20,6 +20,9 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->group(base_path('routes/gate_station.php'));
             Route::middleware(['web', 'auth'])->prefix('gate')
                 ->group(base_path('routes/gate_guard.php'));
+            Route::middleware(['web', 'auth'])
+                ->prefix('logs')
+                ->group(base_path('routes/logs.php'));
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
