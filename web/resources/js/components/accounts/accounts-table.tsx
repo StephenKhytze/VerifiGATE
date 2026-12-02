@@ -17,6 +17,7 @@ type Props = {
     typeLabels: Record<string, string>;
     canEdit: boolean;
     canDeactivate: boolean;
+    viewerIsAdmin: boolean;
     onViewPermissions?: (row: AccountRow) => void;
     onEdit?: (row: AccountRow) => void;
     onToggleActive?: (row: AccountRow) => void;
@@ -62,6 +63,7 @@ export default function AccountsTable({
     typeLabels,
     canEdit,
     canDeactivate,
+    viewerIsAdmin,
     onViewPermissions,
     onEdit,
     onToggleActive,
@@ -93,102 +95,115 @@ export default function AccountsTable({
                         </td>
                     </tr>
                 )}
-                {rows.map((row) => (
-                    <tr
-                        key={row.id}
-                        className={cn(
-                            'border-b border-neutral-300',
-                            !row.is_active && 'text-neutral-500',
-                        )}
-                    >
-                        <td className="py-4 pr-4">
-                            <span
-                                className="block max-w-[14rem] truncate"
-                                title={row.username ?? undefined}
-                            >
-                                {row.username ?? '—'}
-                            </span>
-                        </td>
-                        <td className="py-4 pr-4">
-                            <span
-                                className="block max-w-[24rem] truncate"
-                                title={row.owner}
-                            >
-                                {row.owner}
-                            </span>
-                        </td>
-                        <td className="py-4 pr-4">
-                            <span>{typeLabels[row.account_type]}</span>
-                            {!row.is_active && (
-                                <span className="ml-2 rounded-full bg-neutral-200 px-2 py-0.5 text-sm text-neutral-600">
-                                    Deactivated
-                                </span>
+                {rows.map((row) => {
+                    const label = row.username ?? row.owner;
+                    const adminOnly =
+                        row.account_type === 'admin' && !viewerIsAdmin
+                            ? 'Only an admin can manage admin accounts'
+                            : undefined;
+
+                    return (
+                        <tr
+                            key={row.id}
+                            className={cn(
+                                'border-b border-neutral-300',
+                                !row.is_active && 'text-neutral-500',
                             )}
-                        </td>
-                        <td className="py-4 pr-4">
-                            <RowButton
-                                label={`View permissions of ${row.username ?? row.owner}`}
-                                hover={HOVER_NAVY}
-                                onClick={
-                                    onViewPermissions &&
-                                    (() => onViewPermissions(row))
-                                }
-                                className="h-10 px-4"
-                            >
-                                View Permissions
-                            </RowButton>
-                        </td>
-                        {showActions && (
-                            <td className="py-4">
-                                <div className="flex gap-1.5">
-                                    {canEdit && (
-                                        <RowButton
-                                            label={`Edit ${row.username ?? row.owner}`}
-                                            hover={HOVER_NAVY}
-                                            onClick={
-                                                onEdit && (() => onEdit(row))
-                                            }
-                                            className="size-10"
-                                        >
-                                            <Pencil className="size-4" />
-                                        </RowButton>
-                                    )}
-                                    {canDeactivate &&
-                                        (row.is_active ? (
-                                            <RowButton
-                                                label={`Deactivate ${row.username ?? row.owner}`}
-                                                hover={HOVER_RED}
-                                                onClick={
-                                                    onToggleActive &&
-                                                    (() => onToggleActive(row))
-                                                }
-                                                blockedReason={
-                                                    row.is_self
-                                                        ? "You can't deactivate your own account"
-                                                        : undefined
-                                                }
-                                                className="size-10"
-                                            >
-                                                <Trash2 className="size-4" />
-                                            </RowButton>
-                                        ) : (
-                                            <RowButton
-                                                label={`Reactivate ${row.username ?? row.owner}`}
-                                                hover={HOVER_GREEN}
-                                                onClick={
-                                                    onToggleActive &&
-                                                    (() => onToggleActive(row))
-                                                }
-                                                className="size-10"
-                                            >
-                                                <RotateCcw className="size-4" />
-                                            </RowButton>
-                                        ))}
-                                </div>
+                        >
+                            <td className="py-4 pr-4">
+                                <span
+                                    className="block max-w-[14rem] truncate"
+                                    title={row.username ?? undefined}
+                                >
+                                    {row.username ?? '—'}
+                                </span>
                             </td>
-                        )}
-                    </tr>
-                ))}
+                            <td className="py-4 pr-4">
+                                <span
+                                    className="block max-w-[24rem] truncate"
+                                    title={row.owner}
+                                >
+                                    {row.owner}
+                                </span>
+                            </td>
+                            <td className="py-4 pr-4">
+                                <span>{typeLabels[row.account_type]}</span>
+                                {!row.is_active && (
+                                    <span className="ml-2 rounded-full bg-neutral-200 px-2 py-0.5 text-sm text-neutral-600">
+                                        Deactivated
+                                    </span>
+                                )}
+                            </td>
+                            <td className="py-4 pr-4">
+                                <RowButton
+                                    label={`View permissions of ${label}`}
+                                    hover={HOVER_NAVY}
+                                    onClick={
+                                        onViewPermissions &&
+                                        (() => onViewPermissions(row))
+                                    }
+                                    className="h-10 px-4"
+                                >
+                                    View Permissions
+                                </RowButton>
+                            </td>
+                            {showActions && (
+                                <td className="py-4">
+                                    <div className="flex gap-1.5">
+                                        {canEdit && (
+                                            <RowButton
+                                                label={`Edit ${label}`}
+                                                hover={HOVER_NAVY}
+                                                onClick={
+                                                    onEdit &&
+                                                    (() => onEdit(row))
+                                                }
+                                                blockedReason={adminOnly}
+                                                className="size-10"
+                                            >
+                                                <Pencil className="size-4" />
+                                            </RowButton>
+                                        )}
+                                        {canDeactivate &&
+                                            (row.is_active ? (
+                                                <RowButton
+                                                    label={`Deactivate ${label}`}
+                                                    hover={HOVER_RED}
+                                                    onClick={
+                                                        onToggleActive &&
+                                                        (() =>
+                                                            onToggleActive(row))
+                                                    }
+                                                    blockedReason={
+                                                        row.is_self
+                                                            ? "You can't deactivate your own account"
+                                                            : adminOnly
+                                                    }
+                                                    className="size-10"
+                                                >
+                                                    <Trash2 className="size-4" />
+                                                </RowButton>
+                                            ) : (
+                                                <RowButton
+                                                    label={`Reactivate ${label}`}
+                                                    hover={HOVER_GREEN}
+                                                    onClick={
+                                                        onToggleActive &&
+                                                        (() =>
+                                                            onToggleActive(row))
+                                                    }
+                                                    blockedReason={adminOnly}
+                                                    className="size-10"
+                                                >
+                                                    <RotateCcw className="size-4" />
+                                                </RowButton>
+                                            ))}
+                                    </div>
+                                </td>
+                            )}
+                        </tr>
+                    );
+                })}
             </tbody>
         </table>
     );

@@ -1,18 +1,28 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
+import { toast } from 'sonner';
+import AccountDialog from '@/components/accounts/account-dialog';
 import AccountsPagination from '@/components/accounts/accounts-pagination';
 import AccountsTable from '@/components/accounts/accounts-table';
 import AccountsToolbar from '@/components/accounts/accounts-toolbar';
+import ConfirmDialog from '@/components/accounts/confirm-dialog';
+import PasswordDialog from '@/components/accounts/password-dialog';
+import PermissionsDialog from '@/components/accounts/permissions-dialog';
 import { useCan } from '@/hooks/use-can';
-import { index } from '@/routes/accounts';
+import { readCredentials } from '@/lib/accounts';
+import { deactivate, index, reactivate } from '@/routes/accounts';
+import { reset } from '@/routes/accounts/password';
 import type {
     AccountFilters,
     AccountRow,
     AccountsOptions,
     AccountsQuery,
+    ConfirmState,
+    Credentials,
+    FormMode,
     PageMeta,
 } from '@/types/accounts';
-import PermissionsDialog from '@/components/accounts/permissions-dialog';
+import type { Auth } from '@/types/auth';
 
 type Props = {
     accounts: { data: AccountRow[]; meta: PageMeta };
@@ -22,16 +32,29 @@ type Props = {
 
 export default function AccountsIndex({ accounts, filters, options }: Props) {
     const can = useCan();
+    const { auth } = usePage<{ auth: Auth }>().props;
+    const viewerIsAdmin = auth.user.account_type === 'admin';
+
     const [loading, setLoading] = useState(false);
     const [permissionsFor, setPermissionsFor] = useState<AccountRow | null>(
         null,
     );
+    const [form, setForm] = useState<FormMode>(null);
+    const [confirm, setConfirm] = useState<ConfirmState>(null);
+    const [confirmBusy, setConfirmBusy] = useState(false);
+    const [confirmError, setConfirmError] = useState<string | null>(null);
+    const [credentials, setCredentials] = useState<Credentials | null>(null);
 
     const typeLabels = Object.fromEntries(
         options.types.map((option) => [option.value, option.label]),
     );
 
-    function visit(change: AccountsQuery, replace = true) {
+    // Only an admin can create or promote to admin, so the type list leaves it out for others.
+    const typeOptions = viewerIsAdmin
+        ? options.types
+        : options.types.filter((option) => option.value !== 'admin');
+
+    function queryFor(change: AccountsQuery = {}) {
         const next = {
             search: filters.search,
             type: filters.type ?? '',
@@ -46,7 +69,14 @@ export default function AccountsIndex({ accounts, filters, options }: Props) {
         if (next.sort && next.sort !== 'owner') params.sort = next.sort;
         if (next.page > 1) params.page = next.page;
 
-        router.get(index.url(), params, {
+        return params;
+    }
+
+    // The current search, filter and page, so actions that re-render the list keep them.
+    const listQuery = queryFor({ page: accounts.meta.current_page });
+
+    function visit(change: AccountsQuery, replace = true) {
+        router.get(index.url(), queryFor(change), {
             only: ['accounts', 'filters'],
             preserveState: true,
             preserveScroll: true,
@@ -54,6 +84,65 @@ export default function AccountsIndex({ accounts, filters, options }: Props) {
             onStart: () => setLoading(true),
             onFinish: () => setLoading(false),
         });
+    }
+
+    function runConfirm() {
+        if (!confirm) {
+            return;
+        }
+
+        const { kind, account } = confirm;
+
+        setConfirmBusy(true);
+        setConfirmError(null);
+
+        const common = {
+            preserveScroll: true,
+            preserveState: true,
+            onError: (errors: Record<string, string>) =>
+                setConfirmError(
+                    Object.values(errors)[0] ?? 'Something went wrong.',
+                ),
+            onFinish: () => setConfirmBusy(false),
+        };
+
+        if (kind === 'reset') {
+            router.post(
+                reset.url(account.id, { query: listQuery }),
+                {},
+                {
+                    ...common,
+                    onSuccess: (page) => {
+                        setConfirm(null);
+                        setCredentials(readCredentials(page.props));
+                    },
+                },
+            );
+
+            return;
+        }
+
+        router.post(
+            (kind === 'deactivate' ? deactivate : reactivate).url(account.id),
+            {},
+            {
+                ...common,
+                onSuccess: () => {
+                    toast.success(
+                        kind === 'deactivate'
+                            ? 'Account deactivated'
+                            : 'Account reactivated',
+                    );
+                    setConfirm(null);
+                },
+            },
+        );
+    }
+
+    function closeCredentials() {
+        setCredentials(null);
+        // Reloading the prop also replaces the password in the browser's history state.
+        router.reload({ only: ['credentials'] });
     }
 
     return (
@@ -67,6 +156,11 @@ export default function AccountsIndex({ accounts, filters, options }: Props) {
                     filters={filters}
                     options={options}
                     onChange={(change) => visit(change)}
+                    onAdd={
+                        can('accounts.create')
+                            ? () => setForm({ kind: 'create' })
+                            : undefined
+                    }
                 />
 
                 <div
@@ -79,7 +173,20 @@ export default function AccountsIndex({ accounts, filters, options }: Props) {
                         typeLabels={typeLabels}
                         canEdit={can('accounts.edit')}
                         canDeactivate={can('accounts.deactivate')}
+                        viewerIsAdmin={viewerIsAdmin}
                         onViewPermissions={setPermissionsFor}
+                        onEdit={(row) =>
+                            setForm({ kind: 'edit', account: row })
+                        }
+                        onToggleActive={(row) => {
+                            setConfirmError(null);
+                            setConfirm({
+                                kind: row.is_active
+                                    ? 'deactivate'
+                                    : 'reactivate',
+                                account: row,
+                            });
+                        }}
                     />
                 </div>
 
@@ -89,12 +196,41 @@ export default function AccountsIndex({ accounts, filters, options }: Props) {
                     disabled={loading}
                     onPage={(page) => visit({ page }, false)}
                 />
-
-                <PermissionsDialog
-                    account={permissionsFor}
-                    onClose={() => setPermissionsFor(null)}
-                />
             </section>
+
+            <PermissionsDialog
+                account={permissionsFor}
+                onClose={() => setPermissionsFor(null)}
+            />
+
+            <AccountDialog
+                mode={form}
+                typeOptions={typeOptions}
+                query={listQuery}
+                onClose={() => setForm(null)}
+                onCreated={(created) => {
+                    setForm(null);
+                    setCredentials(created);
+                }}
+                onResetPassword={(account) => {
+                    setForm(null);
+                    setConfirmError(null);
+                    setConfirm({ kind: 'reset', account });
+                }}
+            />
+
+            <ConfirmDialog
+                state={confirm}
+                busy={confirmBusy}
+                error={confirmError}
+                onConfirm={runConfirm}
+                onCancel={() => setConfirm(null)}
+            />
+
+            <PasswordDialog
+                credentials={credentials}
+                onClose={closeCredentials}
+            />
         </>
     );
 }

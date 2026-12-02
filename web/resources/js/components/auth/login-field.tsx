@@ -6,12 +6,14 @@ import { cn } from '@/lib/utils';
 type Props = Omit<ComponentProps<'input'>, 'id'> & {
     label: string;
     error?: string;
+    hint?: string;
     ref?: Ref<HTMLInputElement>;
 };
 
 export default function LoginField({
     label,
     error,
+    hint,
     type = 'text',
     className,
     ref,
@@ -61,7 +63,14 @@ export default function LoginField({
                     </button>
                 )}
             </div>
-            <InputError id={errorId} message={error} />
+            <InputError
+                id={errorId}
+                message={error}
+                className="dark:text-red-600"
+            />
+            {hint && !error && (
+                <p className="text-sm text-neutral-500">{hint}</p>
+            )}
         </div>
     );
 }

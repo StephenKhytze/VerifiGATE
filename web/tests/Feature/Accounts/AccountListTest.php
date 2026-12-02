@@ -96,6 +96,7 @@ it('shows one row per account with only the expected fields', function () {
         'id' => $user->id,
         'username' => 'JM.Falcon37',
         'owner' => 'ALCANTARA, JOSHUA MIGUEL P.',
+        'owner_id' => $faculty->id,
         'account_type' => 'faculty',
         'is_active' => true,
         'is_self' => false,

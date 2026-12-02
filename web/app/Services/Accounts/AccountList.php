@@ -109,6 +109,7 @@ class AccountList
             'id' => $user->id,
             'username' => $user->username,
             'owner' => $user->ownerName(),
+            'owner_id' => $user->owner_id,
             'account_type' => $user->account_type->value,
             'is_active' => $user->isActive(),
             'is_self' => $user->is($viewer),

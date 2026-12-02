@@ -7,11 +7,14 @@ import type {
     AccountsQuery,
     Option,
 } from '@/types/accounts';
+import { Plus } from 'lucide-react';
+import { GREEN } from '@/components/reports/colors';
 
 type Props = {
     filters: AccountFilters;
     options: AccountsOptions;
     onChange: (change: Omit<AccountsQuery, 'page'>) => void;
+    onAdd?: () => void;
 };
 
 const CONTROL =
@@ -67,7 +70,12 @@ function FilterSelect({
     );
 }
 
-export default function AccountsToolbar({ filters, options, onChange }: Props) {
+export default function AccountsToolbar({
+    filters,
+    options,
+    onChange,
+    onAdd,
+}: Props) {
     const [search, setSearch] = useState(filters.search);
     const timer = useRef<number | undefined>(undefined);
 
@@ -127,6 +135,18 @@ export default function AccountsToolbar({ filters, options, onChange }: Props) {
                 options={options.sorts}
                 onChange={(sort) => onChange({ sort })}
             />
+
+            {onAdd && (
+                <button
+                    type="button"
+                    onClick={onAdd}
+                    className="flex h-10 items-center gap-2 rounded-lg px-4 text-lg font-semibold text-white shadow-sm hover:brightness-95 focus-visible:ring-2 focus-visible:ring-[#15325A]/40 focus-visible:outline-none"
+                    style={{ backgroundColor: GREEN }}
+                >
+                    <Plus className="size-5" />
+                    Add Account
+                </button>
+            )}
         </div>
     );
 }
