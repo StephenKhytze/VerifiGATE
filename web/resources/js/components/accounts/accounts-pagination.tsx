@@ -6,6 +6,7 @@ import type { PageMeta } from '@/types/accounts';
 type Props = {
     meta: PageMeta;
     shown: number;
+    noun?: string;
     disabled?: boolean;
     onPage: (page: number) => void;
 };
@@ -32,6 +33,7 @@ function pageItems(current: number, last: number): (number | 'gap')[] {
 export default function AccountsPagination({
     meta,
     shown,
+    noun = 'accounts',
     disabled,
     onPage,
 }: Props) {
@@ -40,7 +42,7 @@ export default function AccountsPagination({
     return (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <span style={{ color: GRAY }}>
-                Showing {shown} out of {total} accounts
+                Showing {shown} out of {total} {noun}
             </span>
 
             {last > 1 && (

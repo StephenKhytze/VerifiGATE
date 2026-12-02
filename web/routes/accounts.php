@@ -4,6 +4,7 @@ use App\Http\Controllers\Accounts\AccountController;
 use App\Http\Controllers\Accounts\AccountPermissionController;
 use App\Http\Controllers\Accounts\OwnerController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Accounts\AuditLogController;
 
 // Mounted under /accounts with web + auth middleware (see bootstrap/app.php).
 Route::get('/', [AccountController::class, 'index'])
@@ -17,6 +18,10 @@ Route::post('/', [AccountController::class, 'store'])
 // Needs accounts.create or accounts.edit; the controller checks that.
 Route::get('owners', [OwnerController::class, 'index'])
     ->name('accounts.owners');
+
+Route::get('audit-log', [AuditLogController::class, 'index'])
+    ->middleware('can:accounts.audit_log')
+    ->name('accounts.audit');
 
 Route::put('{user}', [AccountController::class, 'update'])
     ->whereNumber('user')

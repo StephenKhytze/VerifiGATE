@@ -1,4 +1,4 @@
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import AccountDialog from '@/components/accounts/account-dialog';
@@ -10,7 +10,7 @@ import PasswordDialog from '@/components/accounts/password-dialog';
 import PermissionsDialog from '@/components/accounts/permissions-dialog';
 import { useCan } from '@/hooks/use-can';
 import { readCredentials } from '@/lib/accounts';
-import { deactivate, index, reactivate } from '@/routes/accounts';
+import { audit, deactivate, index, reactivate } from '@/routes/accounts';
 import { reset } from '@/routes/accounts/password';
 import type {
     AccountFilters,
@@ -23,6 +23,7 @@ import type {
     PageMeta,
 } from '@/types/accounts';
 import type { Auth } from '@/types/auth';
+import { History } from 'lucide-react';
 
 type Props = {
     accounts: { data: AccountRow[]; meta: PageMeta };
@@ -149,7 +150,18 @@ export default function AccountsIndex({ accounts, filters, options }: Props) {
         <>
             <Head title="Accounts" />
 
-            <h1 className="text-3xl font-bold">Accounts Management</h1>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+                <h1 className="text-3xl font-bold">Accounts Management</h1>
+                {can('accounts.audit_log') && (
+                    <Link
+                        href={audit()}
+                        className="flex h-10 items-center gap-2 rounded-lg border border-black bg-white px-4 text-lg hover:bg-neutral-100"
+                    >
+                        <History className="size-5" />
+                        Audit Log
+                    </Link>
+                )}
+            </div>
 
             <section className="mt-6 rounded-2xl border border-neutral-300 bg-white p-8">
                 <AccountsToolbar
