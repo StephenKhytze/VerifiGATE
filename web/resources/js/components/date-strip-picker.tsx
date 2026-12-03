@@ -44,9 +44,7 @@ export default function DateStripPicker({
   const [viewMonth, setViewMonth] = useState<Date>(
     () => new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1)
   )
-  const [isMd, setIsMd] = useState<boolean>(() => 
-    typeof window !== 'undefined' ? window.matchMedia('(min-width: 768px)').matches : true
-  )
+  const [isMd, setIsMd] = useState<boolean>(true)
 
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 768px)');
@@ -56,7 +54,7 @@ export default function DateStripPicker({
     return () => mq.removeEventListener('change', update);
   }, []);
 
-  const effectiveCount = isMd ? visibleCount : Math.min(visibleCount, 5)
+  const effectiveCount = isMd ? visibleCount : Math.min(visibleCount, 3)
 
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -118,7 +116,7 @@ export default function DateStripPicker({
     return cells;
   }, [viewMonth, todayIso, value])
 
-  // currently set to -7, 7 in the strip; change if necessary
+  // currently set to effectiveCount; change if necessary
   function shiftStrip(deltaDays: number) {
     setAnchorDate((prev) => addDays(prev, deltaDays))
   }
@@ -139,64 +137,63 @@ export default function DateStripPicker({
   }
 
   return (
-    <div ref={containerRef} className="relative flex gap-3 h-30">
-      {/* main date strip */}
-      <div className="flex flex-1 items-center justify-between rounded-xl border border-neutral-200 bg-white px-3 py-2 shadow-xs">
-        <button
-          type="button"
-          onClick={() => shiftStrip(-7)}
-          aria-label="Previous days"
-          className='flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-neutral-700 hover:bg-neutral-100 cursor-pointer'
-        >
-          <ChevronLeft className='h-5 w-5' />
-        </button>
-
-        <div className="flex-1 flex justify-evenly">
-          {stripDays.map((item) => (
-            <button
-              key={item.iso}
-              type="button"
-              disabled={item.isFuture}
-              onClick={() => selectDate(item.iso)}
-              className={`flex flex-col items-center justify-center rounded-xl py-1.5 transition w-20 h-20 shrink-0 mx-2 ${
-                item.isFuture
-                  ? 'cursor-not-allowed text-neutral-300'
-                  : item.isSelected
-                    ? 'font-bold text-white shadow-xs'
-                    : 'cursor-pointer text-neutral-800 hover:bg-neutral-100'
-              }`}
-              style={item.isSelected && !item.isFuture ? { backgroundColor: GREEN } : undefined}
-            >
-              <span className="text-[10px] font-semibold tracking-wider uppercase">
-                {item.dayLabel}
-              </span>
-              <span className="text-xl leading-tight font-bold">
-                {item.dayNum}
-              </span>
-            </button>
-          ))}
+    <div ref={containerRef} className="relative">
+      <div className="flex gap-3 h-25 md:h-30">
+        {/* main date strip */}
+        <div className="flex flex-1 items-center justify-between rounded-xl border border-neutral-200 bg-white px-3 py-2 shadow-xs">
+          <button
+            type="button"
+            onClick={() => shiftStrip(-effectiveCount)}
+            aria-label="Previous days"
+            className='flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-neutral-700 hover:bg-neutral-100 cursor-pointer'
+          >
+            <ChevronLeft className='h-5 w-5' />
+          </button>
+          <div className="flex-1 flex justify-evenly">
+            {stripDays.map((item) => (
+              <button
+                key={item.iso}
+                type="button"
+                disabled={item.isFuture}
+                onClick={() => selectDate(item.iso)}
+                className={`flex flex-col items-center justify-center rounded-xl py-1.5 transition w-15 h-15 md:w-20 md:h-20 shrink-0 mx-1 md:mx-2 ${
+                  item.isFuture
+                    ? 'cursor-not-allowed text-neutral-300'
+                    : item.isSelected
+                      ? 'font-bold text-white shadow-xs'
+                      : 'cursor-pointer text-neutral-800 hover:bg-neutral-100'
+                }`}
+                style={item.isSelected && !item.isFuture ? { backgroundColor: GREEN } : undefined}
+              >
+                <span className="text-[10px] font-semibold tracking-wider uppercase">
+                  {item.dayLabel}
+                </span>
+                <span className="text-xl leading-tight font-bold">
+                  {item.dayNum}
+                </span>
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => shiftStrip(effectiveCount)}
+            aria-label="Next days"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-neutral-700 hover:bg-neutral-100 cursor-pointer"
+          >
+            <ChevronRight className="h-5 w-5" />
+          </button>
         </div>
-
+        {/* calendar popup button */}
         <button
           type="button"
-          onClick={() => shiftStrip(7)}
-          aria-label="Next days"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-neutral-700 hover:bg-neutral-100 cursor-pointer"
+          onClick={() => setCalendarOpen((o) => !o)}
+          aria-label="Open calendar"
+          aria-expanded={calendarOpen}
+          className="flex w-20 md:w-25 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-800 shadow-xs hover:bg-neutral-50 cursor-pointer"
         >
-          <ChevronRight className="h-5 w-5" />
+          <CalendarIcon className="h-6 w-6" />
         </button>
       </div>
-
-      {/* calendar popup button */}
-      <button
-        type="button"
-        onClick={() => setCalendarOpen((o) => !o)}
-        aria-label="Open calendar"
-        aria-expanded={calendarOpen}
-        className="flex w-25 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-800 shadow-xs hover:bg-neutral-50 cursor-pointer"
-      >
-        <CalendarIcon className="h-6 w-6" />
-      </button>
 
       {/* month calendar popover */}
       {calendarOpen && (
@@ -266,6 +263,9 @@ export default function DateStripPicker({
           </div>
         </div>
       )}
+
+      {/* line element */}
+      <div className="w-full h-px bg-[#00000050] my-6 md:my-10"></div>
     </div>
   );
 }
