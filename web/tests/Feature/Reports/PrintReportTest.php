@@ -15,14 +15,12 @@ use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Inertia\Testing\AssertableInertia as Assert;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
     $this->withoutVite();
 
-    config([
-        'verifigate.reports.mock.admin' => ['name' => 'Ms. Schuyler', 'title' => 'Admin'],
-        'verifigate.reports.mock.faculty' => ['name' => 'Sir Kyle', 'title' => 'Faculty', 'program' => 'BSIT', 'year' => 1],
-    ]);
+    config(['verifigate.reports.mock.faculty' => ['program' => 'BSIT', 'year' => 1]]);
 });
 
 function prtWorld(): array
@@ -79,7 +77,7 @@ it('only prints for the known roles', function () {
 });
 
 it('prints the faculty report for the mock faculty scope', function () {
-    $this->actingAs(User::factory()->create())->get('/dashboard/faculty/print')
+    $this->actingAs(User::factory()->faculty()->create(['name' => 'Sir Kyle']))->get('/dashboard/faculty/print')
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('reports/print')
@@ -96,16 +94,31 @@ it('prints the faculty report for the mock faculty scope', function () {
 });
 
 it('prints the admin report with the school-wide counts', function () {
-    $this->actingAs(User::factory()->create())->get('/dashboard/admin/print?period=monthly')
+    $this->actingAs(User::factory()->admin()->create(['name' => 'Ms. Schuyler']))->get('/dashboard/admin/print?period=monthly')
         ->assertInertia(fn (Assert $page) => $page
             ->where('report.title', 'Admin Dashboard Report')
             ->where('report.scope', 'All students')
             ->where('report.prepared_by.name', 'Ms. Schuyler')
+            ->where('report.prepared_by.title', 'Admin')
             ->where('report.period.key', 'monthly')
             ->has('report.occupancy.total')
             ->has('report.extras.visitors')
             ->has('report.extras.reg_card_scans')
             ->has('report.extras.violations'));
+});
+
+it('limits printing to the dashboard permission and the export permission', function () {
+    $faculty = User::factory()->faculty()->create();
+
+    $this->actingAs($faculty)->get('/dashboard/faculty/print')->assertOk();
+    $this->actingAs($faculty)->get('/dashboard/admin/print')->assertForbidden();
+    $this->actingAs(User::factory()->guard()->create())->get('/dashboard/faculty/print')->assertForbidden();
+
+    DB::table('user_permissions')->insert([
+        'user_id' => $faculty->id, 'permission' => 'reports.export', 'allowed' => false,
+    ]);
+
+    $this->actingAs($faculty)->get('/dashboard/faculty/print')->assertForbidden();
 });
 
 it('leaves out mock data and the hard-coded panels', function () {

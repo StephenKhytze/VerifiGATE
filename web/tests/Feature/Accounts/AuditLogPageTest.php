@@ -24,7 +24,10 @@ function auditPageEntry(
         'subject_label' => $subject,
         'action' => $action,
         'details' => $details,
-        'created_at' => $at ? Carbon::parse($at, 'UTC') : now(),
+        // An instant, stored in the app timezone, so the test holds whatever app.timezone is.
+        'created_at' => $at
+            ? Carbon::parse($at, 'UTC')->setTimezone(config('app.timezone'))
+            : now(),
     ]);
 }
 
@@ -75,23 +78,6 @@ it('lists the newest entries first, with the time in Manila time', function () {
         ->and($props['entries']['data'][0]['when'])->toBe('Dec 1, 2026 4:30 PM')
         ->and($props['entries']['data'][1]['when'])->toBe('Nov 30, 2026 9:00 AM');
 });
-
-it('shows each entry\'s people, action and readable details', function () {
-    auditPageEntry(
-        'permissions.changed', 'the.admin', 'the.guard',
-        ['added' => ['gate.turnstile'], 'removed' => ['gate.manual_entry']],
-    );
-
-    $row = auditPageProps(auditPageGet())['entries']['data'][0];
-
-    expect($row)->toMatchArray([
-        'actor' => 'the.admin',
-        'action' => 'permissions.changed',
-        'action_label' => 'Permissions changed',
-        'subject' => 'the.guard',
-        'details' => ['Added: Control Turnstile', 'Removed: Manage Manual Entry and Override'],
-    ]);
-})->skip('See the corrected expectation in the next test');
 
 it('formats permission changes in the row details', function () {
     auditPageEntry(

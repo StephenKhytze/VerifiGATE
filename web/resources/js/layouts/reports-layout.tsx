@@ -9,6 +9,7 @@ import { GRAY, GREEN, RED } from '@/components/reports/colors';
 import { NAV } from '@/components/reports/nav';
 import { logout } from '@/routes';
 import type { Viewer } from '@/types/reports';
+import { useCan } from '@/hooks/use-can';
 
 const FONT = "'Afacad', ui-sans-serif, system-ui, sans-serif";
 const ROW = 'flex h-14 w-full items-center gap-3 px-8 text-xl';
@@ -17,7 +18,17 @@ export default function ReportsLayout({ children }: { children: ReactNode }) {
     const page = usePage<{ viewer: Viewer }>();
     const { viewer } = page.props;
     const path = page.url.split('?')[0];
-    const groups = NAV[viewer.role];
+    const can = useCan();
+    const groups = NAV[viewer.role]
+        .map((group) => ({
+            ...group,
+            items: group.items.filter(
+                (item) => !item.permission || can(item.permission),
+            ),
+        }))
+        .filter((group) => group.items.length > 0);
+    const isActive = (href: string) =>
+        path === href || path.startsWith(`${href}/`);
 
     return (
         <div
@@ -51,11 +62,11 @@ export default function ReportsLayout({ children }: { children: ReactNode }) {
                                         key={title}
                                         href={href}
                                         aria-current={
-                                            path === href ? 'page' : undefined
+                                            isActive(href) ? 'page' : undefined
                                         }
                                         className={ROW}
                                         style={
-                                            path === href
+                                            isActive(href)
                                                 ? {
                                                       backgroundColor: GREEN,
                                                       color: '#fff',

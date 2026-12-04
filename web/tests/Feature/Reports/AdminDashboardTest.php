@@ -12,30 +12,21 @@ use Inertia\Testing\AssertableInertia as Assert;
 beforeEach(function () {
     $this->withoutVite();
 
-    config([
-        'verifigate.reports.mock.role' => 'faculty',
-        'verifigate.reports.mock.admin' => ['name' => 'Ms. Schuyler', 'title' => 'Admin'],
-        'verifigate.reports.mock.faculty' => ['name' => 'Sir Kyle', 'title' => 'Faculty', 'program' => 'BSIT', 'year' => 1],
-    ]);
+    config(['verifigate.reports.mock.faculty' => ['program' => 'BSIT', 'year' => 1]]);
 });
 
 function adUser(): User
 {
-    return User::factory()->create();
+    return User::factory()->admin()->create(['name' => 'Ms. Schuyler']);
 }
 
 it('sends guests to the login page', function () {
     $this->get('/dashboard/admin')->assertRedirect(route('login'));
 });
 
-it('sends /dashboard to the dashboard of the mock role', function () {
-    $user = adUser();
-
-    config(['verifigate.reports.mock.role' => 'admin']);
-    $this->actingAs($user)->get('/dashboard')->assertRedirect('/dashboard/admin');
-
-    config(['verifigate.reports.mock.role' => 'faculty']);
-    $this->actingAs($user)->get('/dashboard')->assertRedirect('/dashboard/faculty');
+it('keeps the admin dashboard from accounts without its permission', function () {
+    $this->actingAs(User::factory()->faculty()->create())->get('/dashboard/admin')->assertForbidden();
+    $this->actingAs(User::factory()->guard()->create())->get('/dashboard/admin')->assertForbidden();
 });
 
 it('renders the admin page with the school-wide data', function () {
@@ -44,6 +35,7 @@ it('renders the admin page with the school-wide data', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->component('reports/admin')
             ->where('viewer.name', 'Ms. Schuyler')
+            ->where('viewer.title', 'Admin')
             ->where('viewer.role', 'admin')
             ->where('testControls', true)
             ->where('dashboard.period.key', 'weekly')

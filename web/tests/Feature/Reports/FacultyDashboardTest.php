@@ -13,18 +13,17 @@ use App\Models\Student;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Inertia\Testing\AssertableInertia as Assert;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
     $this->withoutVite();
 
-    config([
-        'verifigate.reports.mock.faculty' => ['name' => 'Sir Kyle', 'title' => 'Faculty', 'program' => 'BSIT', 'year' => 1],
-    ]);
+    config(['verifigate.reports.mock.faculty' => ['program' => 'BSIT', 'year' => 1]]);
 });
 
 function fdUser(): User
 {
-    return User::factory()->create();
+    return User::factory()->faculty()->create(['name' => 'Sir Kyle']);
 }
 
 it('sends guests to the login page', function () {
@@ -32,8 +31,6 @@ it('sends guests to the login page', function () {
 });
 
 it('redirects /dashboard to the faculty dashboard', function () {
-    config(['verifigate.reports.mock.role' => 'faculty']);
-
     $this->actingAs(fdUser())->get('/dashboard')->assertRedirect('/dashboard/faculty');
 });
 
@@ -43,12 +40,28 @@ it('renders the faculty page with the weekly report by default', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->component('reports/faculty')
             ->where('viewer.name', 'Sir Kyle')
+            ->where('viewer.title', 'Faculty')
             ->where('viewer.role', 'faculty')
             ->where('dashboard.period.key', 'weekly')
             ->where('dashboard.cards.present', 0)
             ->where('dashboard.records.total', 0)
             ->has('dashboard.chart.series', 6)
             ->where('testControls', true));
+});
+
+it('keeps the faculty dashboard from accounts without its permission', function () {
+    $this->actingAs(User::factory()->guard()->create())->get('/dashboard/faculty')->assertForbidden();
+
+    $faculty = fdUser();
+    DB::table('user_permissions')->insert([
+        'user_id' => $faculty->id, 'permission' => 'reports.faculty_dashboard', 'allowed' => false,
+    ]);
+
+    $this->actingAs($faculty)->get('/dashboard/faculty')->assertForbidden();
+});
+
+it('lets an admin open the faculty dashboard', function () {
+    $this->actingAs(User::factory()->admin()->create())->get('/dashboard/faculty')->assertOk();
 });
 
 it('honours the period in the URL and falls back to weekly for bad input', function () {

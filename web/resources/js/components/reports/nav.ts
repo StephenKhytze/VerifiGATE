@@ -9,7 +9,13 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import type { Viewer } from '@/types/reports';
 
-export type ReportsNavItem = { title: string; icon: LucideIcon; href?: string };
+export type ReportsNavItem = {
+    title: string;
+    icon: LucideIcon;
+    href?: string;
+    /** Hidden from accounts that do not have this permission key. */
+    permission?: string;
+};
 export type ReportsNavGroup = { heading?: string; items: ReportsNavItem[] };
 
 export const NAV: Record<Viewer['role'], ReportsNavGroup[]> = {
@@ -20,10 +26,23 @@ export const NAV: Record<Viewer['role'], ReportsNavGroup[]> = {
                     title: 'Dashboard',
                     icon: LayoutGrid,
                     href: '/dashboard/faculty',
+                    permission: 'reports.faculty_dashboard',
                 },
-                { title: 'View Classes', icon: Presentation },
-                { title: 'Record List', icon: List },
-                { title: 'Event Attendance', icon: Users },
+                {
+                    title: 'View Classes',
+                    icon: Presentation,
+                    permission: 'classes.view',
+                },
+                {
+                    title: 'Record List',
+                    icon: List,
+                    permission: 'student_records.view',
+                },
+                {
+                    title: 'Event Attendance',
+                    icon: Users,
+                    permission: 'events.view',
+                },
             ],
         },
     ],
@@ -34,17 +53,35 @@ export const NAV: Record<Viewer['role'], ReportsNavGroup[]> = {
                     title: 'Dashboard',
                     icon: LayoutGrid,
                     href: '/dashboard/admin',
+                    permission: 'reports.admin_dashboard',
                 },
-                { title: 'School Logs', icon: Presentation },
-                { title: 'Record List', icon: List },
+                {
+                    title: 'School Logs',
+                    icon: Presentation,
+                    permission: 'gate.view_logs',
+                },
+                {
+                    title: 'Record List',
+                    icon: List,
+                    permission: 'student_records.view',
+                },
             ],
         },
         {
             heading: 'Management',
             items: [
-                { title: 'Event', icon: Users },
-                { title: 'Student', icon: Contact },
-                { title: 'Accounts', icon: User, href: '/accounts' },
+                { title: 'Event', icon: Users, permission: 'events.view' },
+                {
+                    title: 'Student',
+                    icon: Contact,
+                    permission: 'student_records.view',
+                },
+                {
+                    title: 'Accounts',
+                    icon: User,
+                    href: '/accounts',
+                    permission: 'accounts.view',
+                },
             ],
         },
     ],

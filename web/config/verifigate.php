@@ -65,11 +65,10 @@ return [
         // Flag reasons that count as incidents (chart and Uniform Violations card)
         'incident_flags' => ['uniform_non_compliant'],
 
-        // Stand-ins until the accounts module defines roles and class assignments
+        // Stand-in until the class module defines which students each faculty member teaches.
+        // Roles, names and titles now come from the signed-in account.
         'mock' => [
-            'role' => env('REPORTS_MOCK_ROLE', 'faculty'),
-            'faculty' => ['name' => 'Sir Kyle', 'title' => 'Faculty', 'program' => 'BSIT', 'year' => 1],
-            'admin' => ['name' => 'Ms. Schuyler', 'title' => 'Admin'],
+            'faculty' => ['program' => 'BSIT', 'year' => 1],
         ],
     ],
 
