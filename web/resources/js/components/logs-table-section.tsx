@@ -1,6 +1,10 @@
 import { ArrowUpDown, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { PersonTypeKey } from "./person-type-segmented";
+import LogDetailModal, {
+    type LogDetailData,
+    type SelectedLogModalPayload,
+} from "./log-detail-modal";
 
 export type StatusTabKey = "present" | "absent" | "late";
 
@@ -12,6 +16,7 @@ export type LogRow = {
     entered: string;
     exited: string;
     attendance_status: StatusTabKey | null;
+    detail?: LogDetailData | null;
 };
 
 type LogsTableSectionProps = {
@@ -64,6 +69,8 @@ export default function LogsTableSection({
     onPageChange,
 }: LogsTableSectionProps) {
     const [draftSearch, setDraftSearch] = useState(search);
+    const [selectedModal, setSelectedModal] =
+        useState<SelectedLogModalPayload | null>(null);
 
     useEffect(() => {
         setDraftSearch(search);
@@ -130,7 +137,7 @@ export default function LogsTableSection({
     );
 
     return (
-        <div className="mt-6">
+        <div className="mt-6 mb-20">
             {/* tabs */}
             <div
                 aria-hidden={!showTabs}
@@ -151,7 +158,7 @@ export default function LogsTableSection({
                             }}
                             className={`relative mb-4 flex flex-1 w-full md:w-auto cursor-pointer items-center justify-between overflow-hidden border pl-10 pr-4 py-2.5 text-xl font-semibold transition ${
                                 isSelected
-                                    ? "rounded-r-xl z-10 bg-white md:mb-0! md:pb-6 md:top-[2px] md:rounded-t-xl md:rounded-br-none! md:border-b-0 md:border-b-white"
+                                    ? "rounded-r-xl z-10 bg-white md:mb-0! md:pb-6 md:top-0.5 md:rounded-t-xl md:rounded-br-none! md:border-b-0 md:border-b-white"
                                     : "border-transparent! hover:bg-neutral-100"
                             }`}
                         >
@@ -180,9 +187,9 @@ export default function LogsTableSection({
                 style={{ borderColor: containerBorderColor }}
                 className={`rounded-2xl border bg-white p-5 shadow-xs transition-colors ${
                     activeTab === "present"
-                        ? "md:rounded-l-none!"
+                        ? "md:rounded-tl-none!"
                         : activeTab === "late"
-                          ? "md:rounded-r-none!"
+                          ? "md:rounded-tr-none!"
                           : ""
                 }`}
             >
@@ -191,10 +198,11 @@ export default function LogsTableSection({
                     <h2 className="text-xl font-bold text-neutral-900">
                         {headingText}
                     </h2>
-                    <label className="relative w-fill max-w-xs">
+                    <label className="relative w-full max-w-xs">
                         <span className="sr-only">Search logs</span>
                         <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-5 -translate-y-1/2 text-neutral-400" />
                         <input
+                            id="Search"
                             type="text"
                             value={draftSearch}
                             onChange={(e) => setDraftSearch(e.target.value)}
@@ -273,35 +281,57 @@ export default function LogsTableSection({
                                     </td>
                                 </tr>
                             ) : (
-                                rows.map((row) => (
-                                    <tr
-                                        key={row.id}
-                                        className="hover:bg-neutral-50/70"
-                                    >
-                                        <td className="py-3.5 pr-4 font-medium whitespace-nowrap">
-                                            {row.name}
-                                        </td>
-                                        <td className="px-4 py-3.5 whitespace-nowrap">
-                                            {row.code}
-                                        </td>
-                                        <td className="px-4 py-3.5 whitespace-nowrap">
-                                            {row.group}
-                                        </td>
-                                        <td className="px-4 py-3.5 whitespace-nowrap">
-                                            {row.entered}
-                                        </td>
-                                        <td className="py-3.5 pl-4 whitespace-nowrap">
-                                            {row.exited}
-                                        </td>
-                                    </tr>
-                                ))
+                                rows.map((row) => {
+                                    const canInspect = Boolean(row.detail);
+
+                                    return (
+                                        <tr
+                                            key={row.id}
+                                            onClick={() => {
+                                                if (!row.detail) return;
+                                                setSelectedModal({
+                                                    name: row.name,
+                                                    code: row.code,
+                                                    group: row.group,
+                                                    detail: row.detail,
+                                                });
+                                            }}
+                                            className={
+                                                canInspect
+                                                    ? "cursor-pointer hover:bg-neutral-50/70"
+                                                    : "hover:bg-neutral-50/79"
+                                            }
+                                        >
+                                            <td className={`py-3.5 pr-4 font-medium whitespace-nowrap`}>
+                                                {row.name}
+                                                {row.detail?.is_flagged && (
+                                                    <span className="ml-2 inline-block rounded bg-red-100 px-1.5 py-0.5 text-[11px] font-semibold text-red-700">
+                                                        Flagged
+                                                    </span>
+                                                )}
+                                            </td>
+                                            <td className="px-4 py-3.5 whitespace-nowrap">
+                                                {row.code}
+                                            </td>
+                                            <td className="px-4 py-3.5 whitespace-nowrap">
+                                                {row.group}
+                                            </td>
+                                            <td className="px-4 py-3.5 whitespace-nowrap">
+                                                {row.entered}
+                                            </td>
+                                            <td className="py-3.5 pl-4 whitespace-nowrap">
+                                                {row.exited}
+                                            </td>
+                                        </tr>
+                                    );
+                                })
                             )}
                         </tbody>
                     </table>
                 </div>
 
                 {/* footer + pagination */}
-                <div className="mt-4 flex-wrap items-center justify-between gap-3 pt-2 text-sm">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 pt-2 text-sm">
                     <div className="text-neutral-400">
                         Showing {startItem}-{endItem} of{" "}
                         {pagination.total.toLocaleString()} logs
@@ -354,6 +384,10 @@ export default function LogsTableSection({
                     )}
                 </div>
             </div>
+            <LogDetailModal
+                payload={selectedModal}
+                onClose={() => setSelectedModal(null)}
+            />
         </div>
     );
 }

@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -74,8 +75,7 @@ class SchoolLogsController extends Controller
       ]
     };
 
-    // only fetch logs that were actually allowed to enter campus
-    $allowedStatuses = ['approved', 'approved_flagged_uniform'];
+    $allowedStatuses = ['approved', 'approved_flagged_uniform', 'flagged'];
 
     $baseQuery = DB::table('gate_events')
       ->whereIn('status', $allowedStatuses)
@@ -116,6 +116,7 @@ class SchoolLogsController extends Controller
       $start,
       $end,
       $allowedStatuses,
+      $statusTab,
     );
 
     $filteredRows = $allRows;
@@ -194,7 +195,8 @@ class SchoolLogsController extends Controller
     string $personType,
     Carbon $start,
     Carbon $end,
-    array $allowedStatuses
+    array $allowedStatuses,
+    ?string $statusTab = null,
   ): array {
     $events = DB::table('gate_events')
       ->whereIn('status', $allowedStatuses)
@@ -203,9 +205,41 @@ class SchoolLogsController extends Controller
       ->orderBy('scanned_at')
       ->get();
 
+    // sms notif handler
+    $smsByEventId = collect();
+    if (Schema::hasTable('sms_notifications')) {
+      $smsByEventId = DB::table('sms_notifications')
+        ->whereIn('gate_event_id', $events->pluck('id')->all())
+        ->orderByDesc('id')
+        ->get()
+        ->keyBy('gate_event_id');
+    }
+
+    // guard lookup
+    $guardNamesById = collect();
+    $guardIds = $events->pluck('guard_user_id')->filter()->unique()->all();
+    if (!empty($guardIds) && Schema::hasTable('users')) {
+      $userCols = Schema::getColumnListing('users');
+      $selectCols = ['id'];
+      foreach (['username', 'name', 'email'] as $col) {
+        if (in_array($col, $userCols, true)) {
+          $selectCols[] = $col;
+        }
+      }
+      $guardNamesById = DB::table('users')
+        ->whereIn('id', $guardIds)
+        ->get($selectCols)
+        ->keyBy('id')
+        ->map(function ($u) {
+          $handle = $u->username ?? ($u->email ?? "user#{$u->id}");
+          $full = $u->name ?? null;
+          return $full && $full !== $handle ? "{$handle} ({$full})" : $handle;
+        });
+    }
+
     $formatName = function (?string $last, ?string $first, ?string $middle, ?string $suffix): string {
       $lastPart = trim((string) $last) . ($suffix ? ' ' . trim($suffix) : '');
-      $given = trim(trim((string) $first) . ' ' . trim((string) $middle));
+      $given = trim(trim((string) $first) . ' ' . trim((string) $middle)) . '.';
       return trim($lastPart . ($given !== '' ? ', ' . $given : ''));
     };
 
@@ -241,6 +275,29 @@ class SchoolLogsController extends Controller
 
       $compositeKey = "{$personKey}|{$dayKey}";
 
+      // sms handler variables
+      $smsRow = $smsByEventId->get($ev->id);
+      $smsStatus = $smsRow ? ucfirst((string) $smsRow->status) : 'None';
+      $decidedByName = $ev->guard_user_id && $guardNamesById->has($ev->guard_user_id)
+        ? $guardNamesById->get($ev->guard_user_id)
+        : ($ev->decided_by ? ucfirst((string) $ev->decided_by) : 'System');
+
+      // info for row modal
+      $detailSnapshot = [
+        'event_id' => (int) $ev->id,
+        'direction' => $ev->direction,
+        'status' => $ev->status,
+        'is_flagged' => str_contains((string) $ev->status, 'flagged'),
+        'time_label' => $scannedAt->format('g:i A'),
+        'scan_attempts' => ((int) ($ev->scan_attempts ?? 1)),
+        'uniform_status' => $ev->uniform_status,
+        'uniform_confidence' => $ev->uniform_confidence !== null ? (float) $ev->uniform_confidence : null,
+        'exemption_label' => $ev->exemption_id ? "Exemption #{$ev->exemption_id}" : "None",
+        'sms_status' => $smsStatus,
+        'decided_by_label' => $decidedByName,
+        'stored_attendance_status' => $ev->attendance_status ?? null,
+      ];
+
       if (!isset($groupedScans[$compositeKey])) {
         $groupedScans[$compositeKey] = [
           'person_type' => $ev->person_type,
@@ -259,10 +316,14 @@ class SchoolLogsController extends Controller
 
       if ($ev->direction === 'in' && $groupedScans[$compositeKey]['first_in'] === null) {
         $groupedScans[$compositeKey]['first_in'] = $scannedAt;
+        $groupedScans[$compositeKey]['primary_detail'] = $detailSnapshot;
       }
 
       if ($ev->direction === 'out') {
         $groupedScans[$compositeKey]['last_out'] = $scannedAt;
+        if ($groupedScans[$compositeKey]['first_in'] === null) {
+          $groupedScans[$compositeKey]['primary_detail'] = $detailSnapshot;
+        }
       }
     }
 
@@ -270,6 +331,11 @@ class SchoolLogsController extends Controller
     $facultiesById = DB::table('faculties')->get()->keyBy('id');
     $employeesById = DB::table('employees')->get()->keyBy('id');
     $sectionsById = DB::table('sections')->pluck('name', 'id');
+    $programsById = DB::table('programs')->pluck('code', 'id');
+    $sectionMetaById = DB::table('sections')
+      ->select('id', 'name', 'level', 'program_id')
+      ->get()
+      ->keyBy('id');
 
     // preload scheds for quick lookup later
     $acadSchedules = DB::table('schedules_acad')
@@ -289,7 +355,13 @@ class SchoolLogsController extends Controller
       ->get()
       ->keyBy(fn($s) => "{$s->employee_id}|{$s->day_of_week}");
 
-    $evaluateSchedule = function (string $type, ?int $id, ?int $sectionId, Carbon $dayCarbon, ?Carbon $firstIn) use ($acadSchedules, $empSchedules): ?string {
+    $evaluateSchedule = function (
+      string $type,
+      ?int $id,
+      ?int $sectionId,
+      Carbon $dayCarbon,
+      ?Carbon $firstIn
+    ) use ($acadSchedules, $empSchedules): ?string {
       $isoDay = $dayCarbon->dayOfWeekIso; // 1-7; 1 = Monday, 7 = Sunday
       $deadline = null;
 
@@ -338,19 +410,40 @@ class SchoolLogsController extends Controller
       $dayCarbon = Carbon::parse($item['day'], config('app.timezone'));
       $firstIn = $item['first_in'];
       $lastOut = $item['last_out'];
+      $detail = $item['primary_detail'];
 
       $name = '---';
       $code = '---';
       $group = '---';
       $sectionId = null;
+      $modalTitle = 'Entry Log';
+      $codeLabel = "ID";
 
       if ($item['person_type'] === 'student' && $item['person_id']) {
         $st = $studentsById->get($item['person_id']);
+        
         if ($st) {
+          $sec = $sectionMetaById->get($st->section_id);
+
+          if (!$sec) {
+            $group = "Section #{$st->section_id}";
+          } else {
+            $levelLabel = ucwords(str_replace('_', " ", (string) $sec->level));
+            $sectionName = trim((string) $sec->name);
+            $programCode = $sec->program_id ? trim((string) ($programsById[$sec->program_id] ?? '')) : '';
+
+            if (strtolower((string) $sec->level) === 'college' && $programCode !== '') {
+              $group = "{$levelLabel} - {$programCode}{$sectionName}";
+            } else {
+              $group = $sectionName !== '' ? "{$levelLabel} - {$sectionName}" : $levelLabel;
+            }
+          }
+
           $name = $formatName($st->last_name, $st->first_name, $st->middle_name, $st->suffix);
           $code = $st->student_number;
-          $group = $sectionsById[$st->section_id] ?? "Section #{$st->section_id}";
           $sectionId = (int) $st->section_id;
+          $modalTitle = 'Student Entry Log';
+          $codeLabel = 'Student Number';
         }
       } elseif ($item['person_type'] === 'faculty' && $item['person_id']) {
         $fac = $facultiesById->get($item['person_id']);
@@ -358,6 +451,8 @@ class SchoolLogsController extends Controller
           $name = $formatName($fac->last_name, $fac->first_name, $fac->middle_name, $fac->suffix);
           $code = $fac->employee_no;
           $group = 'Faculty';
+          $modalTitle = 'Faculty Entry Log';
+          $codeLabel = 'Employee Number';
         }
       } elseif ($item['person_type'] === 'employee' && $item['person_id']) {
         $emp = $employeesById->get($item['person_id']);
@@ -365,20 +460,29 @@ class SchoolLogsController extends Controller
           $name = $formatName($emp->last_name, $emp->first_name, $emp->middle_name, $emp->suffix);
           $code = $emp->employee_no;
           $group = $emp->office ?? 'Employee';
+          $modalTitle = 'Employee Entry Log';
+          $codeLabel = 'Employee Number';
         }
       } elseif ($item['person_type'] === 'visitor') {
         $name = $item['visitor_name'] ?? 'Visitor';
         $code = 'VISITOR';
         $group = 'Visitor';
+        $modalTitle = 'Visitor Entry Log';
+        $codeLabel = 'Pass Type';
       }
 
-      $attStatus = $evaluateSchedule(
-        $item['person_type'],
-        $item['person_id'],
-        $sectionId,
-        $dayCarbon,
-        $firstIn,
-      );
+      // if marked with attendance flag, use that
+      // if not, evaluate from the schedule
+      $storedStatus = $detail['stored_attendance_status'];
+      $attStatus = in_array($storedStatus, ['present', 'absent', 'late'], true)
+        ? $storedStatus
+        : $evaluateSchedule(
+          $item['person_type'],
+          $item['person_id'],
+          $sectionId,
+          $dayCarbon,
+          $firstIn,
+        );
 
       if ($attStatus !== null) {
         $counts[$attStatus]++;
@@ -394,6 +498,18 @@ class SchoolLogsController extends Controller
         'entered_sort' => $firstIn ? $firstIn->format('Y-m-d H:i:s') : null,
         'exited_sort' => $lastOut ? $lastOut->format('Y-m-d H:i:s') : null,
         'attendance_status' => $attStatus,
+        'detail' => [
+          'modal_title' => $modalTitle,
+          'code_label' => $codeLabel,
+          'time_label' => $detail['time_label'],
+          'scan_attempts' => $detail['scan_attempts'],
+          'uniform_status' => $detail['uniform_status'],
+          'uniform_confidence' => $detail['uniform_confidence'],
+          'exemption_label' => $detail['exemption_label'],
+          'sms_status' => $detail['sms_status'],
+          'is_flagged' => $detail['is_flagged'],
+          'decided_by_label' => $detail['decided_by_label'],
+        ]
       ]);
     }
 
@@ -421,18 +537,36 @@ class SchoolLogsController extends Controller
             continue;
           }
 
+          $sec = $sectionMetaById->get($st->section_id);
+          
+          if (!$sec) {
+            $group = "Section #{$st->section_id}";
+          } else {
+            $levelLabel = ucwords(str_replace('_', " ", (string) $sec->level));
+            $sectionName = trim((string) $sec->name);
+            $programCode = $sec->program_id ? trim((string) ($programsById[$sec->program_id] ?? '')) : '';
+
+            if (strtolower((string) $sec->level) === 'college' && $programCode !== '') {
+              $group = "{$levelLabel} - {$programCode}{$sectionName}";
+            } else {
+              $group = $sectionName !== '' ? "{$levelLabel} - {$sectionName}" : $levelLabel;
+            }
+          }
+
+
           $counts['absent']++;
-          $rows->push([
+          if ($statusTab === 'absent') {$rows->push([
             'id' => "absent:student:{$st->id}|{$dayKey}",
             'name' => $formatName($st->last_name, $st->first_name, $st->middle_name, $st->suffix),
             'code' => $st->student_number,
-            'group' => $sectionsById[$st->section_id] ?? "Section #{$st->section_id}",
+            'group' => $group,
             'entered' => '---',
             'exited' => "---",
             'entered_sort' => null,
             'exited_sort' => null,
-            'attendance_status' => 'absent'
-          ]);
+            'attendance_status' => 'absent',
+            'detail' => null,
+          ]);}
         }
       }
     } elseif ($personType === 'faculty') {
@@ -459,7 +593,7 @@ class SchoolLogsController extends Controller
           }
 
           $counts['absent']++;
-          $rows->push([
+          if ($statusTab === 'absent') {$rows->push([
             'id' => "absent:faculty:{$fac->id}|{$dayKey}",
             'name' => $formatName($fac->last_name, $fac->first_name, $fac->middle_name, $fac->suffix),
             'code' => $fac->employee_no,
@@ -469,7 +603,8 @@ class SchoolLogsController extends Controller
             'entered_sort' => null,
             'exited_sort' => null,
             'attendance_status' => 'absent',
-          ]);
+            'detail' => null,
+          ]);}
         }
       }
     } elseif ($personType === 'employees') {
@@ -490,7 +625,7 @@ class SchoolLogsController extends Controller
           }
 
           $counts['absent']++;
-          $rows->push([
+          if ($statusTab === 'absent') {$rows->push([
             'id' => "absent:employee:{$emp->id}|{$dayKey}",
             'name' => $formatName($emp->last_name, $emp->first_name, $emp->middle_name, $emp->suffix),
             'code' => $emp->employee_no,
@@ -500,7 +635,8 @@ class SchoolLogsController extends Controller
             'entered_sort' => null,
             'exited_sort' => null,
             'attendance_status' => 'absent',
-          ]);
+            'detail' => null,
+          ]);}
         }
       }
     }
@@ -526,7 +662,7 @@ class SchoolLogsController extends Controller
       $days[] = $cursor->copy();
       $cursor->addDay();
     }
-    
+
     return $days;
   }
 }
