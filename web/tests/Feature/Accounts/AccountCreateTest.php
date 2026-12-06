@@ -9,6 +9,10 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 
+beforeEach(function () {
+    $this->withoutVite();
+});
+
 function accountCreateOwner(string $kind = 'employee', string $last = 'BAUTISTA', string $first = 'MARIA ANGELICA', string $status = 'active'): Faculty|Employee
 {
     static $count = 0;

@@ -8,6 +8,10 @@ use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 
+beforeEach(function () {
+    $this->withoutVite();
+});
+
 function accountStatusProps(TestResponse $response): array
 {
     $props = [];
