@@ -6,6 +6,7 @@ import LogCardView from '@/components/gate/log-card';
 import SearchPanel from '@/components/gate/search-panel';
 import { usePoll } from '@/hooks/use-poll';
 import { api, ApiError, type GuardCard, type GuardState } from '@/lib/gate-api';
+import WebcamBackground from '@/components/gate/webcam-background';
 import AttendanceToggle from '@/components/gate/attendance-toggle';
 
 const GREEN = '#2B8132';
@@ -77,10 +78,10 @@ function Review({
         card.person_type === 'student'
             ? `Student Number: ${card.identifier ?? ''}`
             : card.person_type === 'faculty' || card.person_type === 'employee'
-              ? `ID Number: ${card.identifier ?? ''}`
-              : visitor
-                ? `ID Type: ${card.id_type ?? 'Unknown'}`
-                : 'Not identified yet';
+                ? `ID Number: ${card.identifier ?? ''}`
+                : visitor
+                    ? `ID Type: ${card.id_type ?? 'Unknown'}`
+                    : 'Not identified yet';
 
     return (
         <div className="mt-6 grid grid-cols-2 gap-8">
@@ -171,9 +172,8 @@ function Review({
             </section>
 
             <section>
-                {/* TODO: replace with the live uniform-camera frame when that module exists */}
-                <div className="flex h-[52vh] items-center justify-center rounded-lg bg-neutral-200 p-6 text-center text-neutral-500">
-                    Live camera not connected yet
+                <div className="relative h-128 w-full overflow-hidden rounded-lg bg-black">
+                    <WebcamBackground />
                 </div>
 
                 {mode === 'result' && card.status !== 'pending' && (
