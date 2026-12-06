@@ -15,11 +15,14 @@ export type LogRow = {
     group: string;
     entered: string;
     exited: string;
+    entered_date?: string | null;
+    exited_date?: string | null;
     attendance_status: StatusTabKey | null;
     detail?: LogDetailData | null;
 };
 
 type LogsTableSectionProps = {
+    period?: 'daily' | 'weekly' | 'monthly';
     personType: PersonTypeKey;
     activeTab: StatusTabKey | null;
     onTabChange: (nextTab: StatusTabKey | null) => void;
@@ -55,6 +58,7 @@ const TAB_CONFIG: Array<{
 ];
 
 export default function LogsTableSection({
+    period,
     personType,
     activeTab,
     onTabChange,
@@ -317,9 +321,19 @@ export default function LogsTableSection({
                                                 {row.group}
                                             </td>
                                             <td className="px-4 py-3.5 whitespace-nowrap">
+                                                {period !== 'daily' && row.entered_date && row.entered !== '---' && (
+                                                    <div className="text-[11px] leading-tight text-neutral-400">
+                                                        {row.entered_date}
+                                                    </div>
+                                                )}
                                                 {row.entered}
                                             </td>
                                             <td className="py-3.5 pl-4 whitespace-nowrap">
+                                                {period !== 'daily' && row.exited_date && row.exited_date !== '---' && (
+                                                    <div className="text-[11px] leading-tight text-neutral-400">
+                                                        {row.exited_date}
+                                                    </div>
+                                                )}
                                                 {row.exited}
                                             </td>
                                         </tr>

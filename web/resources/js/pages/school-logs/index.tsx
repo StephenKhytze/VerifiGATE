@@ -162,6 +162,7 @@ export default function SchoolLogsPage({
 
             {/* logs table */}
             <LogsTableSection
+                period={filters.period}
                 personType={activePersonType}
                 activeTab={filters.status_tab ?? null}
                 onTabChange={(nextTab) =>

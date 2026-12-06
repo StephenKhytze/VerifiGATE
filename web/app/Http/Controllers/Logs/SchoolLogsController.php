@@ -117,6 +117,7 @@ class SchoolLogsController extends Controller
       $end,
       $allowedStatuses,
       $statusTab,
+      $period,
     );
 
     $filteredRows = $allRows;
@@ -197,6 +198,7 @@ class SchoolLogsController extends Controller
     Carbon $end,
     array $allowedStatuses,
     ?string $statusTab = null,
+    string $period = 'daily',
   ): array {
     $events = DB::table('gate_events')
       ->whereIn('status', $allowedStatuses)
@@ -495,6 +497,8 @@ class SchoolLogsController extends Controller
         'group' => $group,
         'entered' => $firstIn ? $firstIn->format('g:i A') : '---',
         'exited' => $lastOut ? $lastOut->format('g:i A') : '---',
+        'entered_date' => ($period !== 'daily' && $firstIn) ? $firstIn->format('M j') : null,
+        'exited_date' => ($period !== 'daily' && $lastOut) ? $lastOut->format('M j') : null,
         'entered_sort' => $firstIn ? $firstIn->format('Y-m-d H:i:s') : null,
         'exited_sort' => $lastOut ? $lastOut->format('Y-m-d H:i:s') : null,
         'attendance_status' => $attStatus,
