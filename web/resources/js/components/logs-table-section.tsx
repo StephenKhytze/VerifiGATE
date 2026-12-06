@@ -321,7 +321,7 @@ export default function LogsTableSection({
                                                 {row.group}
                                             </td>
                                             <td className="px-4 py-3.5 whitespace-nowrap">
-                                                {period !== 'daily' && row.entered_date && row.entered !== '---' && (
+                                                {period !== 'daily' && row.entered_date && (
                                                     <div className="text-[11px] leading-tight text-neutral-400">
                                                         {row.entered_date}
                                                     </div>
@@ -329,7 +329,7 @@ export default function LogsTableSection({
                                                 {row.entered}
                                             </td>
                                             <td className="py-3.5 pl-4 whitespace-nowrap">
-                                                {period !== 'daily' && row.exited_date && row.exited_date !== '---' && (
+                                                {period !== 'daily' && row.exited_date && (
                                                     <div className="text-[11px] leading-tight text-neutral-400">
                                                         {row.exited_date}
                                                     </div>

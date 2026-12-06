@@ -423,7 +423,7 @@ class SchoolLogsController extends Controller
 
       if ($item['person_type'] === 'student' && $item['person_id']) {
         $st = $studentsById->get($item['person_id']);
-        
+
         if ($st) {
           $sec = $sectionMetaById->get($st->section_id);
 
@@ -542,7 +542,7 @@ class SchoolLogsController extends Controller
           }
 
           $sec = $sectionMetaById->get($st->section_id);
-          
+
           if (!$sec) {
             $group = "Section #{$st->section_id}";
           } else {
@@ -559,18 +559,24 @@ class SchoolLogsController extends Controller
 
 
           $counts['absent']++;
-          if ($statusTab === 'absent') {$rows->push([
-            'id' => "absent:student:{$st->id}|{$dayKey}",
-            'name' => $formatName($st->last_name, $st->first_name, $st->middle_name, $st->suffix),
-            'code' => $st->student_number,
-            'group' => $group,
-            'entered' => '---',
-            'exited' => "---",
-            'entered_sort' => null,
-            'exited_sort' => null,
-            'attendance_status' => 'absent',
-            'detail' => null,
-          ]);}
+          if ($statusTab === 'absent') {
+            $absentDate = $period !== 'daily' ? $dayCarbon->format('M j') : null;
+
+            $rows->push([
+              'id' => "absent:student:{$st->id}|{$dayKey}",
+              'name' => $formatName($st->last_name, $st->first_name, $st->middle_name, $st->suffix),
+              'code' => $st->student_number,
+              'group' => $group,
+              'entered' => '---',
+              'exited' => "---",
+              'entered_date' => $absentDate,
+              'exited_date' => $absentDate,
+              'entered_sort' => null,
+              'exited_sort' => null,
+              'attendance_status' => 'absent',
+              'detail' => null,
+            ]);
+          }
         }
       }
     } elseif ($personType === 'faculty') {
@@ -597,18 +603,24 @@ class SchoolLogsController extends Controller
           }
 
           $counts['absent']++;
-          if ($statusTab === 'absent') {$rows->push([
-            'id' => "absent:faculty:{$fac->id}|{$dayKey}",
-            'name' => $formatName($fac->last_name, $fac->first_name, $fac->middle_name, $fac->suffix),
-            'code' => $fac->employee_no,
-            'group' => 'Faculty',
-            'entered' => '---',
-            'exited' => "---",
-            'entered_sort' => null,
-            'exited_sort' => null,
-            'attendance_status' => 'absent',
-            'detail' => null,
-          ]);}
+          if ($statusTab === 'absent') {
+            $absentDate = $period !== 'daily' ? $dayCarbon->format('M j') : null;
+
+            $rows->push([
+              'id' => "absent:faculty:{$fac->id}|{$dayKey}",
+              'name' => $formatName($fac->last_name, $fac->first_name, $fac->middle_name, $fac->suffix),
+              'code' => $fac->employee_no,
+              'group' => 'Faculty',
+              'entered' => '---',
+              'exited' => "---",
+              'entered_date' => $absentDate,
+              'exited_date' => $absentDate,
+              'entered_sort' => null,
+              'exited_sort' => null,
+              'attendance_status' => 'absent',
+              'detail' => null,
+            ]);
+          }
         }
       }
     } elseif ($personType === 'employees') {
@@ -629,18 +641,24 @@ class SchoolLogsController extends Controller
           }
 
           $counts['absent']++;
-          if ($statusTab === 'absent') {$rows->push([
-            'id' => "absent:employee:{$emp->id}|{$dayKey}",
-            'name' => $formatName($emp->last_name, $emp->first_name, $emp->middle_name, $emp->suffix),
-            'code' => $emp->employee_no,
-            'group' => $emp->office ?? 'Employee',
-            'entered' => '---',
-            'exited' => "---",
-            'entered_sort' => null,
-            'exited_sort' => null,
-            'attendance_status' => 'absent',
-            'detail' => null,
-          ]);}
+          if ($statusTab === 'absent') {
+            $absentDate = $period !== 'daily' ? $dayCarbon->format('M j') : null;
+
+            $rows->push([
+              'id' => "absent:employee:{$emp->id}|{$dayKey}",
+              'name' => $formatName($emp->last_name, $emp->first_name, $emp->middle_name, $emp->suffix),
+              'code' => $emp->employee_no,
+              'group' => $emp->office ?? 'Employee',
+              'entered' => '---',
+              'exited' => "---",
+              'entered_date' => $absentDate,
+              'exited_date' => $absentDate,
+              'entered_sort' => null,
+              'exited_sort' => null,
+              'attendance_status' => 'absent',
+              'detail' => null,
+            ]);
+          }
         }
       }
     }
