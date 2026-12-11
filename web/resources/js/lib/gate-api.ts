@@ -11,7 +11,11 @@ export type GuardCard = {
     time: string;
     scan_attempts: number;
     uniform: {
-        status: 'compliant' | 'non_compliant' | 'low_confidence' | 'unavailable';
+        status:
+            | 'compliant'
+            | 'non_compliant'
+            | 'low_confidence'
+            | 'unavailable';
         confidence: number | null;
     } | null;
     exceptions: string;
@@ -39,6 +43,7 @@ export type GuardState = {
     pending_count: number;
     important: LogCard[];
     recent: LogCard[];
+    attendance: { mode: 'on_time' | 'late'; toggle: boolean };
 };
 
 export type ScreenState = {
@@ -83,7 +88,7 @@ export async function api<T>(url: string, init: RequestInit = {}): Promise<T> {
             Accept: 'application/json',
             'Content-Type': 'application/json',
             'X-XSRF-TOKEN': xsrfToken(),
-            ...((init.headers as Record<string, string> | undefined) ?? {}),
+            ...(init.headers as Record<string, string> | undefined),
         },
     });
 

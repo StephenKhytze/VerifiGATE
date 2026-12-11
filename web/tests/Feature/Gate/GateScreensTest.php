@@ -25,7 +25,7 @@ function fakeLcCardRead(int $cropStatus = 200): void
             'lines' => [
                 ['text' => 'LAGUNA COLLEGE', 'confidence' => 0.99, 'box' => $box],
                 ['text' => 'JUAN MIGUEL C. DE GUZMAN', 'confidence' => 0.97, 'box' => $box],
-                ['text' => 'Student No.: H24-9001', 'confidence' => 0.96, 'box' => $box],
+                ['text' => 'Student No.: H24-0137', 'confidence' => 0.96, 'box' => $box],
             ],
             'mean_confidence' => 0.97,
             'type_hint' => 'lc_card',
@@ -61,7 +61,7 @@ it('shows a pending scan to the guard and only "scanning" to the student', funct
         ->assertOk()
         ->assertJsonPath('mode', 'review')
         ->assertJsonPath('current.name', 'DE GUZMAN, JUAN MIGUEL C.')
-        ->assertJsonPath('current.identifier', 'H24-9001')
+        ->assertJsonPath('current.identifier', 'H24-0137')
         ->assertJsonPath('current.needs_decision', true)
         ->assertJsonFragment(['code' => 'uniform_unavailable']);
 
@@ -116,7 +116,7 @@ it('rejects the worker signal without the station token', function () {
 
 it('finds people by name or number', function () {
     $this->actingAs($this->guardUser)->getJson('/gate/people/search?q=guzman')
-        ->assertOk()->assertJsonFragment(['identifier' => 'H24-9001']);
+        ->assertOk()->assertJsonFragment(['identifier' => 'H24-0137']);
 
     $this->actingAs($this->guardUser)->getJson('/gate/people/search?q=H24-9002')
         ->assertOk()->assertJsonFragment(['name' => 'DE LOS SANTOS, MARIA ALBA A.']);
@@ -125,7 +125,7 @@ it('finds people by name or number', function () {
 it('lets the guard start a manual entry and identify the student', function () {
     $eventId = $this->actingAs($this->guardUser)->postJson('/gate/events/manual')
         ->assertOk()->json('event_id');
-    $studentId = Student::where('student_number', 'H24-9001')->value('id');
+    $studentId = Student::where('student_number', 'H24-0137')->value('id');
 
     $this->actingAs($this->guardUser)
         ->postJson("/gate/events/{$eventId}/identify", ['person_type' => 'student', 'person_id' => $studentId])

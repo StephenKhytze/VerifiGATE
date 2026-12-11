@@ -14,6 +14,7 @@ use App\Models\GateEvent;
 use App\Models\SchoolYear;
 use App\Models\Student;
 use Illuminate\Support\Facades\DB;
+use App\Services\Notifications\EntryNotifier;
 
 final class ScanProcessor
 {
@@ -23,6 +24,8 @@ final class ScanProcessor
         private ScanRouter $router,
         private UniformProvider $uniform,
         private PresenceService $presence,
+        private EntryNotifier $notifier,
+        private ScanAttendanceSetting $attendance,
     ) {
     }
 
@@ -82,6 +85,7 @@ final class ScanProcessor
                 'visitor_name' => ($id->type === PersonType::Visitor && !$personId) ? $id->visitorName : null,
                 'id_type' => $id->idType,
                 'verification_method' => VerificationMethod::OcrAuto,
+                'attendance_status' => $this->attendance->current(),
                 'decided_by' => $auto ? DecidedBy::System : null,
                 'decided_at' => $auto ? now() : null,
                 'scan_attempts' => $attempt,
@@ -104,6 +108,8 @@ final class ScanProcessor
 
             return $event;
         });
+
+        $this->notifier->queueSafely($event);
 
         return ['result' => $event->status->value, 'event_id' => $event->id];
     }

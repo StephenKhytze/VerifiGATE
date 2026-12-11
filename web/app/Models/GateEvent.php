@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use App\Models\SmsNotification;
+use App\Enums\Gate\AttendanceStatus;
 
 class GateEvent extends Model
 {
@@ -26,6 +28,7 @@ class GateEvent extends Model
             'decided_by' => DecidedBy::class,
             'verification_method' => VerificationMethod::class,
             'uniform_status' => UniformStatus::class,
+            'attendance_status' => AttendanceStatus::class,
             'scanned_at' => 'datetime',
             'decided_at' => 'datetime',
         ];
@@ -46,6 +49,11 @@ class GateEvent extends Model
     public function flags(): HasMany
     {
         return $this->hasMany(GateEventFlag::class);
+    }
+
+    public function smsNotifications(): HasMany
+    {
+        return $this->hasMany(SmsNotification::class);
     }
 
     /** The exit event that closes this entry (later stage). */

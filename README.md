@@ -4,21 +4,26 @@
 
 | Process | Address | How to start |
 |---|---|---|
-| Laravel | http://127.0.0.1:8000 | `php artisan serve` (or `composer run dev`) |
-| Vite (frontend) | started by `composer run dev` | `composer run dev` |
+| Laravel + Queue + Vite | http://127.0.0.1:8000 | `composer run dev` in `web/` (starts `php artisan serve`, `queue:listen`, and Vite) |
 | OCR service (FastAPI, Python 3.12) | http://127.0.0.1:8001 | `uvicorn app.main:app --host 127.0.0.1 --port 8001 --workers 1` in `python/services/id-ocr` |
+| Uniform Checker (FastAPI, Python 3.12) | http://127.0.0.1:8002 | `uvicorn uniform_checker_module:app --host 127.0.0.1 --port 8002` in `python/services/unif-scanning` |
 | Capture worker (Python) | none (crop server on 127.0.0.1:8003) | `python capture.py` in `python/services/id-capture` |
 
 All services run on the same PC and listen on `127.0.0.1` only.
 
-### Pages (browser, login required)
+### Pages (browser, login & permission required)
 
 | URL | File | Who uses it |
 |---|---|---|
-| `/gate/guard` | `web/resources/js/pages/gate/guard.tsx` | Guard monitor (landscape) |
-| `/gate/screen` | `web/resources/js/pages/gate/screen.tsx` | Student-facing monitor (vertical) |
+| `/gate/guard` | `web/resources/js/pages/gate/guard.tsx` | Guard monitor (landscape): scan queue, On-Time/Late toggle, manual entry, SMS alerts |
+| `/gate/screen` | `web/resources/js/pages/gate/screen.tsx` | Student-facing monitor (vertical) with live Uniform Checker stream |
+| `/dashboard/admin` | `web/resources/js/pages/reports/admin.tsx` | Admin dashboard, live campus occupancy & printable reports (`/dashboard/admin/print`) |
+| `/dashboard/faculty` | `web/resources/js/pages/reports/faculty.tsx` | Faculty dashboard & printable reports (`/dashboard/faculty/print`) |
+| `/logs` | `web/resources/js/pages/school-logs/index.tsx` | School Logs (Daily/Weekly/Monthly filterable attendance & entry/exit logs + detail modal) |
+| `/accounts` | `web/resources/js/pages/accounts/index.tsx` | User accounts, role presets & per-user permission overrides |
+| `/accounts/audit-log` | `web/resources/js/pages/accounts/audit-log.tsx` | Account and permission audit log |
 
-Shared components: `web/resources/js/components/gate/` (`log-card`, `history-modal`, `search-panel`).
+Shared components: `web/resources/js/components/gate/` (`log-card`, `history-modal`, `search-panel`, `attendance-toggle`, `webcam-background`).
 Helpers: `web/resources/js/lib/gate-api.ts` (types and `api()`), `web/resources/js/hooks/use-poll.ts`.
 
 ### Guard endpoints (JSON, session login, prefix `/gate`)
@@ -32,11 +37,12 @@ Defined in `web/routes/gate_guard.php`.
 | GET | `/gate/events/{event}/id-image` | Scanned ID image, streamed from the worker's memory | `IdImageController` |
 | GET | `/gate/events/{event}/history` | Today's entry/exit rows for the person on an event | `GateStateController@history` |
 | GET | `/gate/people/search?q=` | Search students and staff by name or ID number | `GuardActionsController@search` |
+| POST | `/gate/attendance-mode` | Toggle Guard On-Time / Late attendance mode | `GuardActionsController@attendanceMode` |
 | POST | `/gate/events/manual` | Start a manual entry (lost ID) | `GuardActionsController@manual` |
 | POST | `/gate/events/{event}/identify` | Attach a person to an unidentified or wrong scan | `GuardActionsController@identify` |
 | POST | `/gate/events/{event}/decision` | Guard approves or denies (`approve` / `deny`) | `GuardDecisionController` |
 
-TODO: restrict these routes to guard accounts once the accounts module defines roles.
+All `/gate/*` routes are protected by `can:gate.guard_screen` (and manual/identify require `can:gate.manual_entry`).
 
 ### Station endpoints (capture worker to Laravel, prefix `/api/station`)
 
@@ -79,15 +85,18 @@ Camera -> capture worker --POST /api/station/scans--> Laravel --POST /ocr--> OCR
 | Laravel `.env` | `OCR_URL`, `OCR_TOKEN`, `OCR_TIMEOUT` | OCR service address, shared token, timeout in seconds |
 | Laravel `.env` | `STATION_TOKEN` | Shared token for the capture worker |
 | Laravel `.env` | `CROP_URL` | Capture worker's crop server |
-| Laravel `.env` | `UNIFORM_MODE` | `unavailable` or `stub_compliant` (if testing single-cam dev without Port 8002) |
+| Laravel `.env` | `UNIFORM_MODE` | `unavailable` (uses Port 8002; falls back safely if offline) or `stub_compliant` (dev mock) |
+| Laravel `.env` | `NOTIFY_DRIVER`, `NOTIFY_MOCK_RESULT` | SMS driver (`mock` or `semaphore`) and mock delivery outcome (`delivered` / `failed`) |
+| Laravel `.env` | `SEMAPHORE_API_KEY` | API key when `NOTIFY_DRIVER=semaphore` |
+| Laravel `.env` | `VITE_GATE_TOKEN` | Shared token appended to Uniform Checker MJPEG stream URLs |
 | OCR service shell | `OCR_TOKEN`, `OCR_DET_MODEL`, `OCR_REC_MODEL`, `OCR_CPU_THREADS` | Token, Paddle model names, thread count |
 | Capture worker shell | `STATION_TOKEN`, `LARAVEL_URL`, `CAMERA_INDEX`, `MIN_SHARPNESS` | Token, Laravel address, camera number, blur threshold |
 
 Never commit real token values. Use `.env.example` with placeholders.
 
-### Not built yet
+### Remaining Items / Roadmap
 
-Exit scanning, registration-card parsing, the uniform checker connection, the live camera view, SMS "Important" cards, and the guard role check.
+Exit scanning hardware trigger, registration-card OCR parsing, physical turnstile integration, and upcoming sidebar tabs (`Schedules`, `Classes`, `Uniform & Attire`, `ID Scan Rules`) marked "Coming soon".
 
 ## Uniform Checker Module (VerifiGATE)
 Features to be added:
