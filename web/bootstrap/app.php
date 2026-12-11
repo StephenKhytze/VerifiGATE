@@ -9,6 +9,8 @@ use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use App\Http\Middleware\EnsureStationToken;
 use Illuminate\Support\Facades\Route;
+use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\RedirectIfPasswordChangeRequired;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -20,6 +22,12 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->group(base_path('routes/gate_station.php'));
             Route::middleware(['web', 'auth'])->prefix('gate')
                 ->group(base_path('routes/gate_guard.php'));
+            Route::middleware(['web', 'auth'])->prefix('dashboard')
+                ->group(base_path('routes/reports.php'));
+            Route::middleware(['web', 'auth'])->prefix('accounts')
+                ->group(base_path('routes/accounts.php'));
+            Route::middleware(['web', 'auth'])->prefix('logs')
+                ->group(base_path('routes/logs.php'));
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
@@ -29,6 +37,8 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
+            EnsureAccountIsActive::class,
+            RedirectIfPasswordChangeRequired::class,
         ]);
         $middleware->alias(['station' => EnsureStationToken::class]);
     })

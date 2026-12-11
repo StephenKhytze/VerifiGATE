@@ -73,3 +73,33 @@ This document records the modifications made to bridge and integrate the branche
 | **MySQL Credentials** | `db_utils.py` hardcoded `user="root"` and `password=""`, failing on machines where MySQL has a password. | Updated `db_utils.py` to dynamically load credentials (`DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`) from environment and `web/.env`. |
 | **Database Seed Alignment** | `GateDemoSeeder.php` was missing test ID `H24-9001` and did not populate the `sex` column. | Added `H24-9001` and explicit `sex` (`male`/`female`) attributes for all seeded students. |
 
+---
+
+## 4. Full System Integration (`kitz` + `nick` onto `teten-integrated`)
+
+All modules from `origin/kitz` (`7b636b2`) and `origin/nick` (`435dbe9`) have been integrated onto `teten-integrated` without modifying `master`, `kitz`, or `nick`:
+
+### Modules Brought In
+* **From `origin/kitz`:**
+  * **SMS Guardian Notifications:** `EntryNotifier`, `SemaphoreSmsGateway`, `MockSmsGateway`, `SendEntryNotification` queued job, `sms_notifications` table, and Guard UI toast/status panel (`NOTIFY_DRIVER=mock|semaphore`).
+  * **Guard Attendance Toggle:** `AttendanceStatus` (`on_time` / `late`), `ScanAttendanceSetting` (`/gate/attendance-mode`), and `AttendanceToggle` on `/gate/guard`.
+  * **Faculty & Admin Dashboards + Printable Reports:** `DashboardController` (`/dashboard/faculty`, `/dashboard/admin`, `/dashboard/{role}/print`), `DashboardReports`, Recharts charts (`recharts` in `web/package.json`), and `ReportsLayout`.
+  * **Accounts & RBAC + Audit Log:** `Permission`, `PermissionResolver`, `AccountController`, `AccountPermissionController`, `AuditLogController` (`/accounts`, `/accounts/audit-log`), `EnsureAccountIsActive`, `RedirectIfPasswordChangeRequired`, and `AccountsDemoSeeder`.
+  * **ID Capture Camera Performance:** Updated `capture.py` `open_camera()` to prefer `cv2.CAP_MSMF` with `FPS=30` and `BUFFERSIZE=1`, with automatic fallback to `cv2.CAP_DSHOW`.
+* **From `origin/nick`:**
+  * **School Logs:** `SchoolLogsController` (`/logs`), interactive date-strip picker, period/person-type/status filters, detail modal (`log-detail-modal.tsx`), and `GateEventsSeeder`.
+  * **Schedules & Classes:** Migration `2026_12_04_161434_create_schedules_tables.php` (`classes`, `schedules_acad`, `schedules_emp`) and `SchedulesAndClassesSeeder` (registered in `DatabaseSeeder.php`).
+  * **Course/Grade-Aware Uniform Checking:** `python/services/unif-scanning/db_utils.py` (`get_student_uniform_key`, department/program/section resolution) and `uniform_checker_module.py` + `test_student.mp4`.
+  * **Student Screen Mirroring:** `web/resources/js/components/gate/webcam-background.tsx` horizontal flip (`-scale-x-100`).
+
+### Cross-Module Alignment Fixes
+| Area | Problem | Resolution |
+| :--- | :--- | :--- |
+| **Live Uniform Checker Binding** | Kitz's `AppServiceProvider.php` bound `UniformProvider::class` to `ConfigUniformProvider::class`, which would have disconnected port `8002`. | Kept `UniformProvider::class` bound to `PythonUniformProvider::class` (preserving both live Port `8002` evaluation and `UNIFORM_MODE=stub_compliant`). |
+| **Route Mounting & Permissions** | `/logs` from Nick had no `ReportsLayout` mapping, no nav link, and no RBAC gate. | Mounted `routes/logs.php` in `web/bootstrap/app.php` under `/logs` (`['web', 'auth']`), added `can:gate.view_logs`, injected `ViewerPresenter` (`'viewer' => $viewer->for($request->user(), 'admin')`) in `SchoolLogsController`, wired `school-logs/` to `ReportsLayout` in `app.tsx`, set `School Logs` `href: '/logs'` in `nav.ts`, and removed the duplicate sidebar wrapper in `school-logs/index.tsx`. |
+| **Attendance Status Alignment** | `gate_events.attendance_status` stores `'on_time'` or `'late'` (Kitz), while `SchoolLogsController` checked `['present', 'absent', 'late']`. | Mapped `'on_time'` &rarr; `'present'` in `SchoolLogsController.php` so Guard scans appear cleanly in School Logs, while keeping `'late'` and schedule evaluation intact. |
+| **Exemption Display** | `SchoolLogsController` displayed `"Exemption #<id>"` instead of the human-readable exemption name. | Joined `exemptions` &rarr; `exemption_types` (`exemption_types.name`) for accurate modal/badge display. |
+| **Screen Mirroring & Guard UI** | Nick's `webcam-background.tsx` checked `url.startsWith("gate/screen")` (missing leading `/`), and `guard.tsx` needed both Kitz's `AttendanceToggle`/SMS UI and Nick's `cursor-pointer` / transparent video wrapper. | Fixed `url.startsWith("/gate/screen")` in `webcam-background.tsx` and merged both updates cleanly in `guard.tsx`. |
+| **CLIP Prompt Fallbacks** | `db_utils.py` returns keys such as `JUNIOR_HIGH_FEMALE`, `SENIOR_HIGH_MALE`, `COLLEGE_BSIT_FEMALE`, `Standard_MALE`, `Standard_FEMALE`, `Civilian`, and `Department Shirt` that were missing or fell back to `JUNIOR_HIGH_MALE`. | Added explicit `UNIFORM_RULES` entries for all department/exemption keys plus sex-aware fallback (`Standard_MALE` / `Standard_FEMALE`) in `uniform_checker_module.py`. |
+
+
