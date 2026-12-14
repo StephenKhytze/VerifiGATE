@@ -69,11 +69,7 @@ const NAV: Record<Viewer['role'], SidebarNavGroup[]> = {
                     icon: LayoutGrid,
                     href: '/dashboard/admin',
                 },
-                { 
-                    title: 'School Logs', 
-                    icon: Presentation,
-                    href: '/logs'
-                },
+                { title: 'School Logs', icon: Presentation },
                 { title: 'Record List', icon: List },
             ],
         },

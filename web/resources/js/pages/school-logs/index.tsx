@@ -1,5 +1,4 @@
 import { Head, router } from "@inertiajs/react";
-import ReportsSidebarLayout from "@/components/reports-sidebar";
 import PeriodDropdown, { type PeriodKey } from "@/components/period-dropdown";
 import DateStripPicker from "@/components/date-strip-picker";
 import PersonTypeSegmented, {
@@ -83,7 +82,7 @@ export default function SchoolLogsPage({
     }
 
     return (
-        <ReportsSidebarLayout>
+        <>
             <Head title="School Logs" />
 
             <div className="relative flex flex-wrap items-center justify-between gap-3">
@@ -196,6 +195,6 @@ export default function SchoolLogsPage({
                 }}
                 onPageChange={(nextPage) => updateFilters({ page: nextPage })}
             />
-        </ReportsSidebarLayout>
+        </>
     );
 }

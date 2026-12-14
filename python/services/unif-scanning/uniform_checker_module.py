@@ -78,6 +78,29 @@ PIERCING_RULES = {
     "A close-up photo of a man's head with no earrings"
   ]
 }
+_FEMALE_STANDARD = {
+  "inappropriate": [
+    "A photo of a person wearing a skirt above the knee",
+    "A photo of a person wearing casual attire",
+    "A photo of a person wearing informal attire",
+  ],
+  "appropriate": [
+    "A photo of a person wearing a black blazer with a white undershirt, an ID lace, a black skirt, and black shoes",
+  ],
+}
+
+_MALE_COLLEGE = {
+  "inappropriate": [
+    "A photo of a person wearing jeans",
+    "A photo of a person wearing casual attire",
+    "A photo of a person wearing informal attire",
+    "A photo of a person not wearing an ID lace",
+  ],
+  "appropriate": [
+    "A photo of a person wearing a light blue polo, an ID lace, navy slacks and black shoes",
+  ],
+}
+
 UNIFORM_RULES = {
   "JUNIOR_HIGH_MALE": {
     "inappropriate": [
@@ -91,16 +114,19 @@ UNIFORM_RULES = {
       "A photo of a person wearing a white polo with a blue circular logo and black pants and an ID lanyard",
     ],
   },
-  "SENIOR_HIGH_FEMALE": {
+  "JUNIOR_HIGH_FEMALE": _FEMALE_STANDARD,
+  "SENIOR_HIGH_MALE": {
     "inappropriate": [
-      "A photo of a person wearing a skirt above the knee",
+      "A photo of a person wearing jeans",
       "A photo of a person wearing casual attire",
       "A photo of a person wearing informal attire",
+      "A photo of a person not wearing an ID lace",
     ],
     "appropriate": [
-      "A photo of a person wearing a black blazer with a white undershirt, an ID lace, a black skirt, and black shoes",
+      "A photo of a person wearing a white polo shirt, an ID lace, black slacks and black shoes",
     ],
   },
+  "SENIOR_HIGH_FEMALE": _FEMALE_STANDARD,
   "COLLEGE_BSIT_MALE": {
     "inappropriate": [
       "A photo of a person wearing ripped jeans",
@@ -108,6 +134,33 @@ UNIFORM_RULES = {
     ],
     "appropriate": [
       "A photo of a person wearing a light blue polo, an ID lace, navy slacks and black shoes",
+    ],
+  },
+  "COLLEGE_BSIT_FEMALE": _FEMALE_STANDARD,
+  "Standard_MALE": _MALE_COLLEGE,
+  "Standard_FEMALE": _FEMALE_STANDARD,
+  "Civilian": {
+    "inappropriate": [
+      "A photo of a person wearing ripped jeans",
+      "A photo of a person wearing a sleeveless tank top",
+      "A photo of a person wearing a midriff-baring crop top",
+      "A photo of a person wearing a skirt higher than the knees",
+    ],
+    "appropriate": [
+      "A photo of a person wearing a standard t-shirt and neat jeans",
+      "A photo of a person wearing a modest polo shirt and trousers",
+      "A photo of a person wearing appropriate, modest casual clothing",
+    ],
+  },
+  "Department Shirt": {
+    "inappropriate": [
+      "A photo of a person wearing ripped jeans",
+      "A photo of a person wearing a sleeveless tank top",
+      "A photo of a person wearing a midriff-baring crop top",
+    ],
+    "appropriate": [
+      "A photo of a person wearing a school organization or department t-shirt with neat pants",
+      "A photo of a person wearing a printed polo or t-shirt with slacks or jeans and an ID lace",
     ],
   },
   "P.E. Uniform": {
@@ -377,12 +430,13 @@ def scan_id(
         else:
             attire_condition = "Standard_MALE"
 
-    # Match key case-insensitively or fallback
+    # Match key case-insensitively or fallback by sex
     matched_key = next((k for k in UNIFORM_RULES if k.upper() == attire_condition.upper()), None)
     if matched_key:
         rule = UNIFORM_RULES[matched_key]
     else:
-        rule = UNIFORM_RULES.get("JUNIOR_HIGH_MALE") or next(iter(UNIFORM_RULES.values()))
+        fallback_key = "Standard_FEMALE" if ("FEMALE" in attire_condition.upper() or (sex and sex.upper() == "FEMALE")) else "Standard_MALE"
+        rule = UNIFORM_RULES.get(fallback_key) or next(iter(UNIFORM_RULES.values()))
 
     # get appropriate and inappropriate prompts
     inapp_prompts = rule["inappropriate"]

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Logs;
 
 use App\Http\Controllers\Controller;
+use App\Services\Accounts\ViewerPresenter;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -14,10 +15,8 @@ use Inertia\Response;
 
 class SchoolLogsController extends Controller
 {
-  public function index(Request $request): Response
+  public function index(Request $request, ViewerPresenter $viewer): Response
   {
-    // TODO: Add admin role check once the accounts module defines how roles work
-    // if ($request->user()->role !== 'admin') { abort(403); }
 
     $period = in_array($request->query('period'), ['daily', 'weekly', 'monthly'], true)
       ? $request->query('period')
@@ -162,6 +161,7 @@ class SchoolLogsController extends Controller
     );
 
     return Inertia::render('school-logs/index', [
+      'viewer' => $viewer->for($request->user(), 'admin'),
       'filters' => [
         'period' => $period,
         'date' => $anchor->toDateString(),
@@ -215,6 +215,16 @@ class SchoolLogsController extends Controller
         ->orderByDesc('id')
         ->get()
         ->keyBy('gate_event_id');
+    }
+
+    // exemption label lookup
+    $exemptionNamesById = collect();
+    $exemptionIds = $events->pluck('exemption_id')->filter()->unique()->all();
+    if (!empty($exemptionIds) && Schema::hasTable('exemptions') && Schema::hasTable('exemption_types')) {
+      $exemptionNamesById = DB::table('exemptions')
+        ->join('exemption_types', 'exemption_types.id', '=', 'exemptions.exemption_type_id')
+        ->whereIn('exemptions.id', $exemptionIds)
+        ->pluck('exemption_types.name', 'exemptions.id');
     }
 
     // guard lookup
@@ -294,7 +304,9 @@ class SchoolLogsController extends Controller
         'scan_attempts' => ((int) ($ev->scan_attempts ?? 1)),
         'uniform_status' => $ev->uniform_status,
         'uniform_confidence' => $ev->uniform_confidence !== null ? (float) $ev->uniform_confidence : null,
-        'exemption_label' => $ev->exemption_id ? "Exemption #{$ev->exemption_id}" : "None",
+        'exemption_label' => $ev->exemption_id
+          ? ($exemptionNamesById->get($ev->exemption_id) ?? "Exemption #{$ev->exemption_id}")
+          : "None",
         'sms_status' => $smsStatus,
         'decided_by_label' => $decidedByName,
         'stored_attendance_status' => $ev->attendance_status ?? null,
@@ -473,18 +485,22 @@ class SchoolLogsController extends Controller
         $codeLabel = 'Pass Type';
       }
 
-      // if marked with attendance flag, use that
+      // if marked with attendance flag, use that (mapping Gate's 'on_time' -> 'present')
       // if not, evaluate from the schedule
       $storedStatus = $detail['stored_attendance_status'];
-      $attStatus = in_array($storedStatus, ['present', 'absent', 'late'], true)
-        ? $storedStatus
-        : $evaluateSchedule(
+      if ($storedStatus === 'on_time') {
+        $attStatus = 'present';
+      } elseif (in_array($storedStatus, ['present', 'absent', 'late'], true)) {
+        $attStatus = $storedStatus;
+      } else {
+        $attStatus = $evaluateSchedule(
           $item['person_type'],
           $item['person_id'],
           $sectionId,
           $dayCarbon,
           $firstIn,
         );
+      }
 
       if ($attStatus !== null) {
         $counts[$attStatus]++;

@@ -11,8 +11,8 @@ const WebcamBackground = memo(() => {
         setStreamUrl(`http://localhost:8002/video_feed?t=${Date.now()}&token=${gate_token}`)
     }, []);
 
-    const isScreen = url.startsWith("gate/screen");
-    const isGuard = url.startsWith("/gate/guard")
+    const isScreen = url.startsWith("/gate/screen");
+    const isGuard = url.startsWith("/gate/guard");
     if (!streamUrl) {
         return <div className='absolute inset-0 w-full h-full bg-black z-0'></div>
     }

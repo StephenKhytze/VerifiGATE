@@ -26,7 +26,7 @@ it('auto-approves a matched, high-confidence, compliant student', function () {
         'lines' => [
             ['text' => 'LAGUNA COLLEGE', 'confidence' => 0.99, 'box' => $box],
             ['text' => 'JUAN MIGUEL C. DE GUZMAN', 'confidence' => 0.97, 'box' => $box],
-            ['text' => 'Student No.: H24-9001', 'confidence' => 0.96, 'box' => $box],
+            ['text' => 'Student No.: H24-0137', 'confidence' => 0.96, 'box' => $box],
         ],
         'mean_confidence' => 0.97,
         'type_hint' => 'lc_card',

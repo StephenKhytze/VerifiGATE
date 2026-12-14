@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use Illuminate\Http\Request;
 use Inertia\Middleware;
+use App\Enums\Accounts\Permission;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -40,6 +41,11 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'auth' => [
                 'user' => $request->user(),
+                'permissions' => fn () => $request->user()
+                    ?->effectivePermissions()
+                    ->map(fn (Permission $permission) => $permission->value)
+                    ->values()
+                    ->all() ?? [],
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

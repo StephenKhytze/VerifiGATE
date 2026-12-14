@@ -1,165 +1,204 @@
 # VerifiGATE Dry-Run & Integration Guide (`teten-integrated`)
 
-This guide explains how the integrated system works and provides step-by-step instructions for running an end-to-end dry run, including testing options if you only have one camera.
+This guide explains how the integrated system works and provides step-by-step instructions for setting up XAMPP, starting all services, and testing every integrated module (`ID Scanning`, `Uniform Checker`, `Guard Monitor & SMS`, `Dashboards & Reports`, `School Logs`, and `Accounts / RBAC`).
 
-> For a detailed technical changelog of the integration fixes between Nick's and Kitz's branches, see [change.md](file:///c:/Users/TennyWoop/.gemini/antigravity/scratch/VerifiGATE/change.md).
+> For a detailed technical changelog of the integration fixes across `teten-integrated`, `kitz`, and `nick`, see [change.md](change.md).
 
 ---
 
 ## 1. How the Integrated System Works
 
-The system connects two AI services and a Laravel web application to form an automated school gate turnstile verification system:
+All modules connect around the shared MySQL `verifigate` database (`gate_events` ledger):
 
 ```text
 [Camera 1: Desk]                [Camera 2: Standing]
        │                                │
        ▼                                ▼
 ID Capture Worker             Uniform Checker (Port 8002)
- (capture.py)                 (MediaPipe Pose + CLIP)
+ (capture.py :8003)           (MediaPipe Pose + CLIP)
        │                                │
        │ (Cropped ID JPEG)              │ (MJPEG Stream + Freeze-Frame)
        ▼                                ▼
 Laravel API (Port 8000) ───────> Student Screen (/gate/screen)
        │
-       ├──── POST Image ───> OCR Service (Port 8001: PaddleOCR)
-       │                         │ (Student ID number & Name)
-       │ <── Returns Text ───────┘
+       ├──── POST Image ───────> OCR Service (Port 8001: PaddleOCR)
+       │                             │ (Student/Employee ID & Name)
+       │ <── Returns Text ───────────┘
        │
-       ├──── Fetch Database ───> Student record & Sex from DB
+       ├──── MySQL (`verifigate`) ──> Student/Staff record, Schedules, Exemptions, SMS Opt-in
        │
-       ├──── GET /id_scanned?student_number=...&sex=... ──> Uniform Checker (Port 8002)
-       │                         │ (Evaluates frozen crop against CLIP prompts)
-       │ <── Compliant/Flagged ──┘
+       ├──── GET /id_scanned ───────> Uniform Checker (Port 8002)
+       │                             │ (Evaluates frozen frame against dept/sex CLIP rules)
+       │ <── Compliant/Flagged ──────┘
+       │
+       ├──── Queue (`php artisan queue:listen`) ──> EntryNotifier / SMS (Mock or Semaphore)
        │
        ▼
-Guard Monitor (/gate/guard)
-(Shows combined Student Details, ID Photo, and Uniform Result)
+Web Portal (Port 8000):
+  • Guard Monitor (/gate/guard)  — Approve/Deny, On-Time/Late toggle, Manual Entry, SMS alerts
+  • Dashboards (/dashboard/admin, /dashboard/faculty) — Live occupancy, charts & print reports
+  • School Logs (/logs)          — Daily/Weekly/Monthly filterable logs + detail modal
+  • Accounts (/accounts, /accounts/audit-log) — User/Role/Permission management & audit trail
 ```
 
 ---
 
-## 2. The 2-Camera Setup & Dry-Run Options
+## 2. Prerequisites & Camera Options
 
-Production requires two camera feeds:
-* **Camera 1 (ID Scanner)**: Points down at the card scanning surface.
-* **Camera 2 (Uniform / Face)**: Faces the student standing in front of the screen.
+### Required Software
+1. **XAMPP** (MariaDB / MySQL running on port `3306` + Apache for phpMyAdmin)
+2. **PHP 8.3+** & **Composer**
+3. **Node.js (v20+) & npm**
+4. **Python 3.12** with dependencies installed for `id-ocr`, `unif-scanning`, and `id-capture`
 
-Because Windows does not allow two processes to open camera index `0` at the same time, choose one of these testing options:
+### Camera Setup (Windows Single-Camera vs 2-Camera)
+Production uses two cameras:
+* **Camera 1 (`capture.py`, defaults to index `0`)**: Points down at the ID scanning pad.
+* **Camera 2 (`uniform_checker_module.py`, port `8002`)**: Faces the student standing in front of `/gate/screen`.
 
-### Option A: Use a Smartphone as Camera 2 (Recommended for Full Testing)
-1. Install **DroidCam**, **Camo**, or **Iriun Webcam** on your phone and PC.
-2. Connect your phone via USB cable or local Wi-Fi.
-3. Your computer now has two separate camera devices:
-   * Built-in webcam = Camera Index `0` (used for ID scanning).
-   * Phone webcam = Camera Index `1` (used for Uniform checking).
-4. Launch the services:
-   ```bash
-   # Terminal for ID Capture (defaults to index 0, preview window opens automatically)
-   python capture.py
+Because Windows does not allow two processes to lock Camera `0` simultaneously, pick one option:
 
-   # Terminal for Uniform Checker (set to index 1 or direct phone Wi-Fi URL)
+#### Option A: Two Physical Cameras / Phone as Camera 2 (Recommended for Full Testing)
+1. Install **DroidCam**, **Camo**, or **Iriun Webcam** on your phone and PC (USB or Wi-Fi).
+2. Built-in webcam stays on Camera Index `0` (`capture.py`); phone webcam becomes Camera Index `1`.
+3. Before starting the Uniform Checker, run:
+   ```cmd
    set UNIF_CAMERA_INDEX=1
-   # Or for direct DroidCam Wi-Fi stream:
-   # set UNIF_CAMERA_INDEX=http://192.168.1.X:4747/video
-   uvicorn uniform_checker_module:app --host 127.0.0.1 --port 8002
    ```
+   *(Or for a direct DroidCam Wi-Fi URL: `set UNIF_CAMERA_INDEX=http://192.168.1.X:4747/video`)*
 
-### Option B: Use a Pre-recorded Video for Camera 2 (No Extra Hardware Needed)
-You can record a 5-second video on your phone of yourself standing in uniform and save it as `test_student.mp4` inside `python/services/unif-scanning/`:
-```bash
+#### Option B: Included Sample Video for Camera 2 (`test_student.mp4`)
+A test video is already bundled in `python/services/unif-scanning/test_student.mp4`:
+```cmd
 set UNIF_CAMERA_INDEX=test_student.mp4
 uvicorn uniform_checker_module:app --host 127.0.0.1 --port 8002
 ```
-OpenCV will treat the video file as a camera stream and loop through it automatically!
 
-### Option C: Sequential Testing / Stub Mode (Single Laptop Webcam)
-If you want to test the ID Scanner first without running the uniform checker service:
-1. In `web/.env`, set:
-   ```env
-   UNIFORM_MODE=stub_compliant
-   ```
-2. Run `capture.py` on your webcam (`0`). When an ID is scanned, Laravel will simulate a compliant uniform check (`99.0%` confidence) without calling port 8002.
+#### Option C: Single-Webcam Stub Mode (No Port 8002 Camera Needed)
+If you only want to test ID scanning, Guard UI, SMS, Dashboards, and School Logs without running the Uniform Checker camera, set this in `web/.env`:
+```env
+UNIFORM_MODE=stub_compliant
+```
 
 ---
 
-## 3. Environment & Token Configuration
+## 3. Environment Configuration (`web/.env`)
 
-All services are pre-configured with default development tokens matching `web/.env.example`:
-
-| Variable | Default Value | Used By |
-| :--- | :--- | :--- |
-| `VITE_GATE_TOKEN` / `GATE_TOKEN` | `a9e7aa90f9de0a3d04c7e5b46d5923a7fe5ed65813fa131d05a2a40d64511845` | React screen, Uniform Checker (8002), Laravel |
-| `STATION_TOKEN` | `35a3ac2aa19d749dba6489e3a22ec9e7a6a012a0f1ef4c6913b7d7646fa2dbf0` | ID Capture (8003) & Laravel Station API |
-| `OCR_TOKEN` | `a9e7aa90f9de0a3d04c7e5b46d5923a7fe5ed65813fa131d05a2a40d64511845` | OCR Service (8001) & Laravel |
-| `OCR_TIMEOUT` | `15` | Laravel OCR client timeout in seconds |
-| `CROP_URL` | `http://127.0.0.1:8003` | ID Capture crop streaming endpoint |
-
-*(If you generate custom tokens, ensure they are placed in `web/.env` and the corresponding service `.env` files).*
-
----
-
-## 4. Database Setup
-
-Ensure the database schema includes the `sex` column and test students:
+If you do not have `web/.env` yet, copy the template and generate an app key:
 
 ```bash
 cd web
-php artisan migrate
-php artisan db:seed --class=GateDemoSeeder
+copy .env.example .env
+php artisan key:generate
 ```
 
-*(Populates sample students including `H24-9001`, `H24-0137`, `H24-9002`, `H24-9003`, `C24-9001`, `C23-0270` with valid sexes and sections).*
+Verify `web/.env` includes:
+
+```env
+APP_KEY=base64:...   # Generated by `php artisan key:generate`
+
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=verifigate
+DB_USERNAME=root
+DB_PASSWORD=
+
+OCR_URL=http://127.0.0.1:8001
+OCR_TOKEN=a9e7aa90f9de0a3d04c7e5b46d5923a7fe5ed65813fa131d05a2a40d64511845
+OCR_TIMEOUT=15
+STATION_TOKEN=35a3ac2aa19d749dba6489e3a22ec9e7a6a012a0f1ef4c6913b7d7646fa2dbf0
+CROP_URL=http://127.0.0.1:8003
+UNIFORM_MODE=unavailable   # Change to stub_compliant if skipping Port 8002
+
+VITE_GATE_TOKEN=a9e7aa90f9de0a3d04c7e5b46d5923a7fe5ed65813fa131d05a2a40d64511845
+
+NOTIFY_DRIVER=mock         # Or `semaphore` when testing real SMS with SEMAPHORE_API_KEY
+NOTIFY_MOCK_RESULT=delivered
+QUEUE_CONNECTION=database
+```
 
 ---
 
-## 5. Starting the 4 Processes
+## 4. Database Setup (XAMPP + Laravel Seeders)
 
-Open 4 separate terminal windows:
+1. Open **XAMPP Control Panel** and start **Apache** and **MySQL**.
+2. Open `http://localhost/phpmyadmin` and create an empty database named **`verifigate`** (collation `utf8mb4_unicode_ci`).
+3. Install dependencies, run all migrations, and seed demo data inside `web/`:
+   ```bash
+   cd web
+   composer install
+   npm install
+   php artisan migrate:fresh --seed
+   ```
+   *(Seeds demo school year, sections, students including `H24-0137` and `H24-9001`, guardians with SMS opt-in, exemption types, accounts, and class/employee schedules.)*
+4. *(Optional — for rich 5-week chart history on `/dashboard/admin` & `/dashboard/faculty` and extra entries in `/logs`)*:
+   ```bash
+   php artisan db:seed --class=DashboardDemoSeeder
+   ```
 
-### Terminal 1: Laravel Web & Frontend
+---
+
+## 5. Demo Login Accounts (All Passwords: `password`)
+
+| Username | Role | What You Can Access |
+| :--- | :--- | :--- |
+| `admin.schuyler` | Admin | `/dashboard/admin`, `/logs`, `/accounts`, `/accounts/audit-log`, `/gate/guard`, `/gate/screen` |
+| `reyes.carla` | Faculty | `/dashboard/faculty`, printable faculty report |
+| `bautista.ricardo` | Guard | `/gate/guard`, `/gate/screen`, Manual Entry, On-Time/Late Toggle |
+| `test` (`test@example.com`) | Admin | Same as Admin (`test@example.com` email login works too) |
+
+---
+
+## 6. Starting All Services
+
+Open **4 terminals** from the project root:
+
+### Terminal 1: Laravel Web, Queue Listener (for SMS) & Vite
 ```bash
 cd web
 composer run dev
 ```
-*(Starts the Laravel API at `http://127.0.0.1:8000` and Vite dev server).*
+*(Runs `php artisan serve` on `:8000`, `php artisan queue:listen --tries=1`, and `npm run dev` with Wayfinder route generation).*
 
-### Terminal 2: OCR Service
+### Terminal 2: OCR Service (`:8001`)
 ```bash
 cd python/services/id-ocr
-uvicorn app.main:app --host 127.0.0.1 --port 8001
+uvicorn app.main:app --host 127.0.0.1 --port 8001 --workers 1
 ```
 
-### Terminal 3: Uniform Checker Service
+### Terminal 3: Uniform Checker Service (`:8002`) *(skip if `UNIFORM_MODE=stub_compliant`)*
 ```bash
 cd python/services/unif-scanning
-# If using smartphone as 2nd cam:
 set UNIF_CAMERA_INDEX=1
 uvicorn uniform_checker_module:app --host 127.0.0.1 --port 8002
 ```
 
-### Terminal 4: ID Capture Worker
+### Terminal 4: ID Capture Worker (`:8003`)
 ```bash
 cd python/services/id-capture
 python capture.py
 ```
-*(A preview window opens automatically showing the camera feed and detection zone).*
 
 ---
 
-## 6. End-to-End Verification in Browser
+## 7. End-to-End Verification Checklist
 
-Open two browser windows side-by-side:
+1. **Test Guard & Student Screen (`/gate/guard` & `/gate/screen`):**
+   * Log in as `bautista.ricardo` (`password`).
+   * Open `http://127.0.0.1:8000/gate/screen` and `http://127.0.0.1:8000/gate/guard` side-by-side.
+   * Confirm the mirrored camera feed appears on `/gate/screen`.
+   * Toggle **On Time / Late** on `/gate/guard`.
+   * Scan a test student ID (e.g., `H24-0137` — has Mother `ELENA DE GUZMAN` with `notify_on_entry=1` — or `H24-9001`) or use **Manual Entry** -> verify uniform status, Approve/Deny action, and queued SMS notification (`sms_notifications` row + toast).
+2. **Test School Logs (`/logs`):**
+   * Log in as `admin.schuyler` (`password`) -> open **School Logs** in the left sidebar (`/logs`).
+   * Verify your newly scanned/approved gate event appears under today's date with the correct attendance status (`present`/`late`), click the row to open the modal and confirm uniform details, exemption badge (if any), and SMS status.
+3. **Test Dashboards & Printable Reports (`/dashboard/admin` & `/dashboard/faculty`):**
+   * Switch periods (`Daily` / `Weekly` / `Monthly`), check charts and live occupancy cards, and click **Print / Export Report**.
+4. **Test Accounts, Permissions & Audit Log (`/accounts` & `/accounts/audit-log`):**
+   * Create or edit an account, toggle a permission override, and confirm the action is recorded in `/accounts/audit-log`.
+5. **Run Automated Test Suite (optional, inside `web/`):**
+   ```bash
+   php artisan test
+   ```
 
-1. **Student-Facing Screen** (`http://127.0.0.1:8000/gate/screen`):
-   * You should see the live camera feed streamed from the Uniform Checker (`http://localhost:8002/video_feed`).
-   * When a full body is detected, it freezes the frame ready for evaluation.
-
-2. **Guard Screen** (`http://127.0.0.1:8000/gate/guard`):
-   * Place a test student ID in front of the ID capture camera.
-   * The capture worker snaps the ID, sends it to Laravel, which calls the OCR service.
-   * Laravel looks up the student in the database (including their `sex`), requests uniform evaluation from port 8002 with `student_number` and `sex`, and pushes the event to the guard screen.
-   * The guard screen displays:
-     * Student photo & ID crop
-     * Name, Student Number, Section, Sex
-     * Uniform evaluation status (`Compliant`, `Non-compliant`, `Low Confidence`, or `Unavailable`)
-     * Action buttons (`Approve` / `Deny`).
