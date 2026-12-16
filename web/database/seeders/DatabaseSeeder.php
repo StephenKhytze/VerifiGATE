@@ -27,6 +27,7 @@ class DatabaseSeeder extends Seeder
             GateDemoSeeder::class,
             AccountsDemoSeeder::class,
             SchedulesAndClassesSeeder::class,
+            EventsDemoSeeder::class,
         ]);
     }
 }

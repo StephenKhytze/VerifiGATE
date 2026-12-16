@@ -85,4 +85,9 @@ class GateEvent extends Model
     {
         return $this->belongsTo(Exemption::class);
     }
+
+    public function event(): BelongsTo
+    {
+        return $this->belongsTo(Event::class);
+    }
 }
