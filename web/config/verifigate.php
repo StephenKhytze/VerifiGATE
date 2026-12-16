@@ -29,6 +29,19 @@ return [
         'visitor_min_mean' => 0.6,
     ],
 
+    // Printed text that every school ID carries. A student or employee ID without it is not accepted.
+    'school' => [
+        // Phrases separated by | in .env, for example SCHOOL_ID_TEXT="LAGUNA COLLEGE|SAMPLE SCHOOL"
+        'id_text' => array_values(array_filter(array_map(
+            'trim',
+            explode('|', (string) env('SCHOOL_ID_TEXT', 'LAGUNA COLLEGE'))
+        ))),
+
+        // PLACEHOLDERS: calibrate with real scans
+        'id_text_min_similarity' => 90.0,   // 0-100, best matching piece of text vs the phrase
+        'id_text_min_confidence' => 0.6,    // 0-1, OCR confidence of the line(s) that matched
+    ],
+
     'notifications' => [
         // mock | semaphore | off   (off = no notification rows are created or sent)
         'driver' => env('NOTIFY_DRIVER', 'mock'),
