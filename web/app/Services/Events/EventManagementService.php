@@ -175,7 +175,9 @@ final class EventManagementService
                 ? 'ticketed events take priority over unticketed events'
                 : 'major or bounded-time events take priority';
         } else {
-            $winner = $ignoreId === null ? $candName : $topExisting->name;
+            $winner = ($ignoreId === null || $ignoreId > $topExisting->id)
+                ? $candName
+                : $topExisting->name;
             $reason = 'when priority ties, the newer event record is selected by the gate';
         }
 

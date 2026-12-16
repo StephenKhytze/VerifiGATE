@@ -314,3 +314,40 @@ it('sums archive department headcounts cleanly across students, faculty, employe
         ->and($row['total_attendees'])->toBe(4)
         ->and(array_sum(array_column($row['departments'], 'attendees')))->toBe(4);
 });
+
+it('reports the newer tied event as the gate winner even when editing that newer event', function () {
+    $sy = SchoolYear::where('is_current', true)->firstOrFail();
+
+    $older = Event::create([
+        'school_year_id' => $sy->id,
+        'name' => 'Older Tied Major',
+        'event_type' => EventType::Major,
+        'event_date' => '2026-12-23',
+        'start_time' => '10:00:00',
+        'end_time' => '15:00:00',
+        'requires_ticket' => true,
+    ]);
+    $newer = Event::create([
+        'school_year_id' => $sy->id,
+        'name' => 'Newer Tied Major',
+        'event_type' => EventType::Major,
+        'event_date' => '2026-12-23',
+        'start_time' => '11:00:00',
+        'end_time' => '16:00:00',
+        'requires_ticket' => true,
+    ]);
+
+    // Editing the newer tied event must state that Newer Tied Major wins, matching Event::currentActive().
+    $this->actingAs($this->admin)
+        ->getJson("/events/overlaps?event_date=2026-12-23&start_time=11:00&end_time=16:00&ignore_id={$newer->id}&name=Newer+Tied+Major&requires_ticket=1&event_type=major")
+        ->assertOk()
+        ->assertJsonPath('has_overlap', true)
+        ->assertJsonPath('priority_explanation', 'During overlapping hours, the gate will enforce "Newer Tied Major" (when priority ties, the newer event record is selected by the gate).');
+
+    // Editing the older tied event must also state that Newer Tied Major wins.
+    $this->actingAs($this->admin)
+        ->getJson("/events/overlaps?event_date=2026-12-23&start_time=10:00&end_time=15:00&ignore_id={$older->id}&name=Older+Tied+Major&requires_ticket=1&event_type=major")
+        ->assertOk()
+        ->assertJsonPath('has_overlap', true)
+        ->assertJsonPath('priority_explanation', 'During overlapping hours, the gate will enforce "Newer Tied Major" (when priority ties, the newer event record is selected by the gate).');
+});
