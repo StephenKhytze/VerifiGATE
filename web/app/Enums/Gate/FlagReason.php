@@ -19,6 +19,7 @@ enum FlagReason: string
     case UnreadableAfterRetry = 'unreadable_after_retry';
     case VisitorReview = 'visitor_review';
     case GuardManualFlag = 'guard_manual_flag';
+    case EventUnpaid = 'event_unpaid';
 
     /** @return list<self> */
     public static function uniformReasons(): array
@@ -44,6 +45,7 @@ enum FlagReason: string
             self::UnreadableAfterRetry => 'Unreadable after retry',
             self::VisitorReview => 'Visitor: needs guard check',
             self::GuardManualFlag => 'Guard-initiated entry',
+            self::EventUnpaid => 'Event ticket not marked paid',
         };
     }
 }

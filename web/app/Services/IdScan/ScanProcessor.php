@@ -9,6 +9,7 @@ use App\Enums\Gate\GateStatus;
 use App\Enums\Gate\PersonType;
 use App\Enums\Gate\UniformStatus;
 use App\Enums\Gate\VerificationMethod;
+use App\Models\Event;
 use App\Models\Exemption;
 use App\Models\GateEvent;
 use App\Models\SchoolYear;
@@ -72,9 +73,11 @@ final class ScanProcessor
         }
 
         $isStudent = $id->type === PersonType::Student;
-        [$decision, $uniform] = $this->evaluate($id);
+        $activeEvent = Event::currentActive();
+        $uniformRequired = $activeEvent?->requires_uniform_check ?? true;
+        [$decision, $uniform] = $this->evaluate($id, $activeEvent);
 
-        $event = DB::transaction(function () use ($id, $decision, $uniform, $isStudent, $column, $personId, $attempt, $started) {
+        $event = DB::transaction(function () use ($id, $decision, $uniform, $isStudent, $activeEvent, $uniformRequired, $column, $personId, $attempt, $started) {
             $auto = $decision->status === GateStatus::Approved;
 
             $attrs = [
@@ -85,15 +88,17 @@ final class ScanProcessor
                 'visitor_name' => ($id->type === PersonType::Visitor && !$personId) ? $id->visitorName : null,
                 'id_type' => $id->idType,
                 'verification_method' => VerificationMethod::OcrAuto,
-                'attendance_status' => $this->attendance->current(),
+                // Event scans do not take the On-Time/Late stamp so class attendance is not distorted.
+                'attendance_status' => $activeEvent ? null : $this->attendance->current(),
                 'decided_by' => $auto ? DecidedBy::System : null,
                 'decided_at' => $auto ? now() : null,
                 'scan_attempts' => $attempt,
                 'ocr_confidence' => $id->ocrConfidence,
                 'match_score' => $id->nameScore,
-                'uniform_status' => $isStudent ? $uniform->status : null,
-                'uniform_confidence' => $isStudent ? $uniform->confidence : null,
+                'uniform_status' => ($isStudent && $uniformRequired) ? $uniform->status : null,
+                'uniform_confidence' => ($isStudent && $uniformRequired) ? $uniform->confidence : null,
                 'exemption_id' => $decision->exemptionId,
+                'event_id' => $activeEvent?->id,
                 'scanned_at' => now(),
                 'verify_ms' => (int) ((hrtime(true) - $started) / 1_000_000),
             ];
@@ -115,22 +120,36 @@ final class ScanProcessor
     }
 
     /** @return array{0: Decision, 1: UniformResult} */
-    public function evaluate(Identity $id): array
+    public function evaluate(Identity $id, ?Event $activeEvent = null): array
     {
+        $activeEvent ??= Event::currentActive();
         $personId = $id->model?->getKey();
         $isStudent = $id->type === PersonType::Student;
         $student = ($isStudent && $id->model instanceof Student) ? $id->model : null;
+        $uniformRequired = $activeEvent?->requires_uniform_check ?? true;
 
-        $uniform = $isStudent ? $this->uniform->current($student) : new UniformResult(UniformStatus::Unavailable);
+        $uniform = ($isStudent && $uniformRequired)
+            ? $this->uniform->current($student)
+            : new UniformResult(UniformStatus::Unavailable);
         $exemptions = $isStudent
             ? Exemption::with('type')->where('student_id', $personId)->whereDate('date', today())->get()
             : collect();
+
+        $eventContext = $activeEvent ? new EventContext(
+            id: $activeEvent->id,
+            name: $activeEvent->name,
+            requiresTicket: $activeEvent->requires_ticket,
+            requiresUniformCheck: $activeEvent->requires_uniform_check,
+            isPaid: ($isStudent && $student) ? $activeEvent->isPaidFor($student) : true,
+            allowedExemptionNames: $activeEvent->exemptionTypes->pluck('name')->values()->all(),
+        ) : null;
 
         $decision = $this->router->route(
             $id,
             $uniform,
             $this->presence->isInside($id->type, $personId),
-            $exemptions
+            $exemptions,
+            $eventContext,
         );
 
         return [$decision, $uniform];

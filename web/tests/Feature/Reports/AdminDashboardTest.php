@@ -44,7 +44,7 @@ it('renders the admin page with the school-wide data', function () {
             ->where('dashboard.extras.visitors', 0)
             ->where('dashboard.extras.reg_card_scans', 0)
             ->where('dashboard.event.active', false)
-            ->has('dashboard.exceptions.rows', 3)
+            ->where('dashboard.exceptions.rows', [])
             ->has('dashboard.chart.series', 6)
             ->where('occupancy.total', 0)
             ->where('occupancy.jhs', 0)

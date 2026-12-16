@@ -23,7 +23,11 @@ export default function ReportsLayout({ children }: { children: ReactNode }) {
         .map((group) => ({
             ...group,
             items: group.items.filter(
-                (item) => !item.permission || can(item.permission),
+                (item) =>
+                    !item.permission ||
+                    (Array.isArray(item.permission)
+                        ? item.permission.some((perm) => can(perm))
+                        : can(item.permission)),
             ),
         }))
         .filter((group) => group.items.length > 0);

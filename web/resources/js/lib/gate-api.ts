@@ -37,6 +37,14 @@ export type LogCard = {
     time: string;
 };
 
+export type ActiveGateEvent = {
+    id: number;
+    name: string;
+    event_type: 'major' | 'department';
+    requires_ticket: boolean;
+    requires_uniform_check: boolean;
+};
+
 export type GuardState = {
     mode: 'idle' | 'review' | 'result';
     current: GuardCard | null;
@@ -44,12 +52,18 @@ export type GuardState = {
     important: LogCard[];
     recent: LogCard[];
     attendance: { mode: 'on_time' | 'late'; toggle: boolean };
+    event?: ActiveGateEvent | null;
 };
 
 export type ScreenState = {
     screen: 'idle' | 'scanning' | 'welcome' | 'visitor_welcome' | 'flagged';
     given_names: string | null;
     time: string | null;
+    event?: {
+        name: string;
+        requires_ticket: boolean;
+        requires_uniform_check: boolean;
+    } | null;
 };
 
 export type SearchHit = {

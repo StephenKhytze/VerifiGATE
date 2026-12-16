@@ -9,6 +9,7 @@ use App\Enums\Gate\PersonType;
 use App\Enums\Gate\VerificationMethod;
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
+use App\Models\Event;
 use App\Models\Faculty;
 use App\Models\GateEvent;
 use App\Models\SchoolYear;
@@ -53,14 +54,17 @@ class GuardActionsController extends Controller
     /** Start an entry by hand (lost ID, registration card). Identify the person next. */
     public function manual(Request $request, ScanAttendanceSetting $attendance): JsonResponse
     {
-        $event = DB::transaction(function () use ($request, $attendance) {
+        $activeEvent = Event::currentActive();
+
+        $event = DB::transaction(function () use ($request, $attendance, $activeEvent) {
             $e = GateEvent::create([
                 'school_year_id' => SchoolYear::where('is_current', true)->firstOrFail()->id,
                 'direction' => Direction::In,
                 'person_type' => PersonType::Unknown,
                 'status' => GateStatus::Pending,
                 'verification_method' => VerificationMethod::RegistrationCard,
-                'attendance_status' => $attendance->current(),
+                'attendance_status' => $activeEvent ? null : $attendance->current(),
+                'event_id' => $activeEvent?->id,
                 'guard_user_id' => $request->user()->id,
                 'scan_attempts' => 0,
                 'scanned_at' => now(),
@@ -73,10 +77,11 @@ class GuardActionsController extends Controller
         return response()->json(['event_id' => $event->id]);
     }
 
-    /** TEMPORARY: switch how new entries are stamped. Not available in production. */
+    /** TEMPORARY: switch how new entries are stamped. Not available in production or during an active event. */
     public function attendanceMode(Request $request, ScanAttendanceSetting $setting): JsonResponse
     {
         abort_unless($setting->enabled(), 404);
+        abort_if(Event::currentActive() !== null, 409, 'Attendance mode toggle is disabled during an active event.');
 
         $status = AttendanceStatus::from(
             $request->validate(['status' => ['required', 'in:on_time,late']])['status']
@@ -110,17 +115,25 @@ class GuardActionsController extends Controller
             abort_unless($e->status === GateStatus::Pending, 409, 'Already decided');
             abort_if($e->person_type === PersonType::Visitor, 422, 'Visitors are not identified this way');
 
+            $activeEvent = $e->event_id
+                ? Event::with('exemptionTypes')->find($e->event_id)
+                : Event::currentActive();
+            $uniformRequired = $activeEvent?->requires_uniform_check ?? true;
+
             $active = ($model->enrollment_status ?? $model->status) === 'active';
             $identity = new Identity(
                 type: $type, model: $model, active: $active,
                 nameScore: 100.0, ocrConfidence: 100.0,   // guard-verified, so those checks pass
                 flags: $active ? [] : [FlagReason::InactiveStudent],
             );
-            [$decision, $uniform] = $processor->evaluate($identity);
+            [$decision, $uniform] = $processor->evaluate($identity, $activeEvent);
 
-            // Drop flags that described the failed identification, then add the new ones
+            // Drop flags that described the failed identification (and stale uniform flags when uniform check is skipped)
             $obsolete = [FlagReason::NoMatch, FlagReason::AmbiguousMatch, FlagReason::NameMismatch,
-                FlagReason::LowOcrConfidence, FlagReason::MatchedByNameOnly];
+                FlagReason::LowOcrConfidence, FlagReason::MatchedByNameOnly, FlagReason::EventUnpaid];
+            if (! $uniformRequired) {
+                array_push($obsolete, ...FlagReason::uniformReasons());
+            }
             $e->flags()->whereIn('reason', array_map(fn ($r) => $r->value, $obsolete))->delete();
             $have = $e->flags()->get()->map(fn ($f) => $f->reason->value)->all();
             foreach ($decision->flags as $flag) {
@@ -140,9 +153,11 @@ class GuardActionsController extends Controller
                 'verification_method' => $e->verification_method === VerificationMethod::RegistrationCard
                     ? VerificationMethod::RegistrationCard : VerificationMethod::GuardManual,
                 'match_score' => null,
-                'uniform_status' => $isStudent ? $uniform->status : null,
-                'uniform_confidence' => $isStudent ? $uniform->confidence : null,
+                'uniform_status' => ($isStudent && $uniformRequired) ? $uniform->status : null,
+                'uniform_confidence' => ($isStudent && $uniformRequired) ? $uniform->confidence : null,
                 'exemption_id' => $decision->exemptionId,
+                'event_id' => $activeEvent?->id,
+                'attendance_status' => $activeEvent ? null : $e->attendance_status,
             ]);
         });
 

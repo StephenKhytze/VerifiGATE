@@ -15,7 +15,7 @@ from mediapipe.tasks.python import vision
 from PIL import Image
 from transformers import CLIPProcessor, CLIPModel
 
-from db_utils import get_student_attire_condition
+from db_utils import get_student_attire_condition, get_student_attire_conditions
 
 import uvicorn
 from fastapi import FastAPI, Depends, HTTPException, Query
@@ -415,88 +415,71 @@ def scan_id(
     # record time taken (debugging)
     start_time = time.time()
 
-    # determine attire condition dynamically
-    attire_condition = None
+    # determine attire condition(s) dynamically (supports multiple student/event exemptions)
+    conditions = []
     if student_number:
         try:
-            attire_condition = get_student_attire_condition(student_number)
+            conditions = get_student_attire_conditions(student_number)
         except Exception as e:
             print(f"[UNIFORM] Database lookup error for student {student_number}: {e}")
-            attire_condition = None
+            conditions = []
 
-    if not attire_condition or attire_condition == "Unknown":
-        if sex:
-            attire_condition = f"Standard_{sex.upper()}"
-        else:
-            attire_condition = "Standard_MALE"
-
-    # Match key case-insensitively or fallback by sex
-    matched_key = next((k for k in UNIFORM_RULES if k.upper() == attire_condition.upper()), None)
-    if matched_key:
-        rule = UNIFORM_RULES[matched_key]
-    else:
-        fallback_key = "Standard_FEMALE" if ("FEMALE" in attire_condition.upper() or (sex and sex.upper() == "FEMALE")) else "Standard_MALE"
-        rule = UNIFORM_RULES.get(fallback_key) or next(iter(UNIFORM_RULES.values()))
-
-    # get appropriate and inappropriate prompts
-    inapp_prompts = rule["inappropriate"]
-    app_prompts = rule["appropriate"]
-    attire_prompts = inapp_prompts + app_prompts
-    inapp_count = len(inapp_prompts)
+    conditions = [c for c in conditions if c and c != "Unknown"]
+    if not conditions:
+        conditions = [f"Standard_{sex.upper()}" if sex else "Standard_MALE"]
+    elif any(c.lower() == "civilian" for c in conditions):
+        conditions = ["Civilian"]
 
     rgb_clip_image = cv2.cvtColor(target_frame, cv2.COLOR_BGR2RGB)
     pli_image = Image.fromarray(rgb_clip_image)
 
-    inputs = processor(text=attire_prompts, images=pli_image, return_tensors="pt", padding=True)
-    outputs = model(**inputs)
-
-    logits_per_image = outputs.logits_per_image
-    probabilities = logits_per_image.softmax(dim=1).detach().numpy()[0]
-
-    # get average of appropriateness and inappropriateness
-    # makes it so that compliant prompts aren't fighting each other and contribute to the same "compliance" confidence rating
-    inappropriate_prob = sum(probabilities[:inapp_count])
-    appropriate_prob = sum(probabilities[inapp_count:])
-
-    # get best match
-    best_match_idx = probabilities.argmax()
-    best_match_probability = probabilities[best_match_idx]
-    best_match_prompt = attire_prompts[best_match_idx]
-
-    for prompt, probability in zip(attire_prompts, probabilities):
-        print(f"{prompt}: {probability * 100:.2f}%")
-
-    # record time taken (debugging)
-    process_time = time.time() - start_time
-
-    print(f"\n [UNIF. CHECKER] Process completed in {process_time:.2f} seconds")
-    print("\n--- SCORE SUMMARY ---")
-    print(f"Total appropriate probability: {appropriate_prob * 100:.2f}%")
-    print(f"Total inappropriate probability: {inappropriate_prob * 100:.2f}%")
-    print(f"Best matching prompt: {best_match_prompt} at {best_match_probability * 100:.2f}%")
-
-    # ---
-    # confidence-based routing
-    # ---    
     confidence_threshold = 0.65
-    highest_confidence = max(inappropriate_prob, appropriate_prob)
+    best_result = None
 
-    # if system cannot confidently say within threshold, send to guard
-    if highest_confidence < confidence_threshold:
-        print(f"FLAGGED FOR REVIEW: Low confidence scan. Guard must manually verify. (only {highest_confidence * 100:.2f}% confidence)")
-        status = "low_confidence"
-    elif inappropriate_prob >= confidence_threshold:
-        # attire is inappropriate
-        print(f"DENIED: Inappropriate attire detected ({inappropriate_prob * 100:.2f}%).")
-        status = "non_compliant"
-    else:
-        # attire is appropriate
-        print(f"APPROVED: Compliant attire ({appropriate_prob * 100:.2f}%).")
-        status = "compliant"
+    for attire_condition in conditions:
+        matched_key = next((k for k in UNIFORM_RULES if k.upper() == attire_condition.upper()), None)
+        if matched_key:
+            rule = UNIFORM_RULES[matched_key]
+        else:
+            fallback_key = "Standard_FEMALE" if ("FEMALE" in attire_condition.upper() or (sex and sex.upper() == "FEMALE")) else "Standard_MALE"
+            rule = UNIFORM_RULES.get(fallback_key) or next(iter(UNIFORM_RULES.values()))
+
+        inapp_prompts = rule["inappropriate"]
+        app_prompts = rule["appropriate"]
+        attire_prompts = inapp_prompts + app_prompts
+        inapp_count = len(inapp_prompts)
+
+        inputs = processor(text=attire_prompts, images=pli_image, return_tensors="pt", padding=True)
+        outputs = model(**inputs)
+
+        logits_per_image = outputs.logits_per_image
+        probabilities = logits_per_image.softmax(dim=1).detach().numpy()[0]
+
+        inappropriate_prob = sum(probabilities[:inapp_count])
+        appropriate_prob = sum(probabilities[inapp_count:])
+        highest_confidence = max(inappropriate_prob, appropriate_prob)
+
+        if highest_confidence < confidence_threshold:
+            candidate_status = "low_confidence"
+        elif inappropriate_prob >= confidence_threshold:
+            candidate_status = "non_compliant"
+        else:
+            candidate_status = "compliant"
+
+        candidate = (candidate_status, float(highest_confidence * 100), attire_condition)
+        if candidate_status == "compliant":
+            best_result = candidate
+            break
+        if best_result is None or candidate[1] > best_result[1]:
+            best_result = candidate
+
+    status, confidence_pct, _ = best_result
+    process_time = time.time() - start_time
+    print(f"\n [UNIF. CHECKER] Process completed in {process_time:.2f} seconds ({status}: {confidence_pct:.2f}%)")
 
     cached_scan_result = {
-      "status": status, 
-      "confidence": float(highest_confidence * 100)
+      "status": status,
+      "confidence": confidence_pct,
     }
 
     last_processed_frame = target_frame

@@ -385,12 +385,11 @@ it('counts registration-card entries per student per day', function () {
     expect(app(CampusReport::class)->registrationCardScans(rptWeek()))->toBe(2);
 });
 
-it('shows no active event and three sample exception rows', function () {
+it('shows no active event and empty exception rows when no events or exemptions exist today', function () {
     $panels = new PlaceholderPanels;
 
     expect($panels->eventStatus()['active'])->toBeFalse()
-        ->and(array_column($panels->uniformExceptions(), 'label'))
-        ->toBe(['PE 114', 'ITE Acquaintance Party', 'CE 112']);
+        ->and($panels->uniformExceptions())->toBe([]);
 });
 
 /* ---------- assembled page data ---------- */
@@ -422,7 +421,7 @@ it('builds the admin page data for the whole school', function () {
         ->and($data['extras'])->toBe(['violations' => 2, 'visitors' => 1, 'reg_card_scans' => 1])
         ->and($data['occupancy'])->toHaveKeys(['total', 'jhs', 'shs', 'college'])
         ->and($data['event']['active'])->toBeFalse()
-        ->and($data['exceptions']['rows'])->toHaveCount(3)
+        ->and($data['exceptions']['rows'])->toBe([])
         ->and($data['exceptions']['date'])->not->toBeEmpty()
         ->and($data['records']['total'])->toBe(3);
 });

@@ -162,3 +162,59 @@ VITE_GATE_TOKEN=paste_your_generated_token_here
 *Note: It is prefixed with `VITE_` so the React frontend is permitted to bundle it and append it to the `<img>` stream URL.*
 
 *Important: Never commit real token values to version control.*
+
+---
+
+## Event Module
+
+### Pages (browser, login & permission required)
+
+| URL | File | Who uses it |
+|---|---|---|
+| `/events` | `web/resources/js/pages/events/index.tsx` | Event Management (requires `events.manage` or `events.mark_payment`): calendar, Event Details modal, private approval letters, attendance archive, payment list |
+| `/events/attendance` | `web/resources/js/pages/events/attendance.tsx` | Faculty Event Attendance (requires `events.view`): ongoing participant table (all attendees, search, sort, CSV export) or archived events by date |
+
+### Event endpoints (session login, prefix `/events`)
+
+Defined in `web/routes/events.php` (mounted in `web/bootstrap/app.php` under `/events` with `['web', 'auth']`).
+
+| Method | URL | Purpose | Controller | Permission |
+|---|---|---|---|---|
+| GET | `/events` | Admin Event Management page | `EventManagementController@index` | `events.manage` or `events.mark_payment` |
+| GET | `/events/attendance` | Faculty Event Attendance page | `EventAttendanceController@index` | `events.view` |
+| GET | `/events/attendance/export` | Download CSV attendance report (`?event_id=` optional for past events) | `EventAttendanceController@export` | `events.view` |
+| GET | `/events/feed` | Read-only JSON feed of active & upcoming events for Student Management | `EventManagementController@feed` | `events.view` |
+| GET | `/events/overlaps` | Check overlapping events & gate precedence for a date/time window | `EventManagementController@overlaps` | `events.manage` |
+| POST | `/events` | Create event (with optional private approval letter) | `EventManagementController@store` | `events.manage` |
+| PUT | `/events/{event}` | Update event or replace private approval letter | `EventManagementController@update` | `events.manage` |
+| POST | `/events/{event}/cancel` | Cancel and archive an event without deleting scan history | `EventManagementController@cancel` | `events.manage` |
+| DELETE | `/events/{event}` | Delete an event that has no gate scan records | `EventManagementController@destroy` | `events.manage` |
+| GET | `/events/{event}/letter` | Stream private approval letter (`storage/app/private/event-letters`) | `EventManagementController@letter` | `events.view` |
+| GET | `/events/{event}/payments` | Searchable, paginated student payment status list | `EventPaymentController@index` | `events.mark_payment` |
+| POST | `/events/{event}/payments` | Individual or bulk mark students paid/unpaid | `EventPaymentController@update` | `events.mark_payment` |
+
+### Permissions
+
+| Key | Label | Default Roles | Notes |
+|---|---|---|---|
+| `events.view` | View Events | Admin, Faculty, Guard | Allows viewing `/events/attendance`, `/events/feed`, and event approval letters |
+| `events.manage` | Manage Events | Admin | Create, edit, cancel/archive, and delete scan-free events |
+| `events.entry` | Event Entry | Admin, Guard | Gate event check-in |
+| `events.mark_payment` | Mark Event Payments | Admin | View payment lists and mark students paid/unpaid (grant to designated staff via user overrides) |
+
+### Event Mode, Overlap Precedence & Python Window Rules
+
+- **How event mode works:** During an active non-cancelled event, `ScanProcessor` attaches `event_id` to `gate_events`, sets `attendance_status = null` (so event scans never stamp Late or trigger class schedule lateness while still counting students as on campus), and disables the guard On-Time/Late toggle (`/gate/attendance-mode` returns `409`). If `requires_ticket` is enabled, students without an explicit `event_payments.is_paid = true` row are flagged `FlagReason::EventUnpaid` (faculty, employees, and visitors are exempt from student tickets). If `requires_uniform_check` is disabled, `UniformProvider` is skipped completely. Visitors route through `VisitorReview` with no uniform check, no ticket check, and no SMS.
+- **Overlapping-event rule:** When multiple non-cancelled events are active simultaneously (`Event::scopePrioritizedForGate`), the gate enforces one event in deterministic order: (1) `requires_ticket` enabled first, (2) `major` before `department`, (3) bounded `start_time`/`end_time` window before all-day, (4) newest `id`.
+- **Asia/Manila window rule (PHP & Python):** Both `Event::scopeActive()` (`web/app/Models/Event.php` via `SchoolClock`) and `get_active_event_exemptions()` (`python/services/unif-scanning/db_utils.py`) evaluate `cancelled_at IS NULL AND event_date = today(Asia/Manila)` and `(start_time IS NULL OR start_time <= now_time)` and `(end_time IS NULL OR end_time >= now_time)`. `NULL` start or end times mean open-ended on that Manila date.
+
+### Student Management Hand-off (Event Ribbon Integration)
+
+No schema changes were made to `exemptions`, `exemption_types`, `affiliations`, or `student_affiliations`. Student Management can read events without modifying Event Module code using either:
+
+1. **Eloquent scopes on `App\Models\Event`:**
+   - `Event::active(?CarbonInterface $at = null)` — currently active non-cancelled events in `Asia/Manila`
+   - `Event::upcoming(?CarbonInterface $at = null)` — today's non-ended events plus future scheduled non-cancelled events (`->with('exemptionTypes')`)
+   - `Event::currentActive(?CarbonInterface $at = null)` — single highest-priority active event at the gate
+2. **Read-only JSON endpoint `GET /events/feed`** (`auth`, `can:events.view`):
+   Returns `{ "events": [ { id, name, event_type, event_date, start_time, end_time, requires_ticket, requires_uniform_check, is_active, exemption_types: [{ id, name }] } ] }`.
