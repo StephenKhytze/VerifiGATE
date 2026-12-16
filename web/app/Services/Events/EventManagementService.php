@@ -30,44 +30,44 @@ final class EventManagementService
     ];
 
     /** @return array<string, mixed> */
-    public function pagePayload(): array
+    public function pagePayload(bool $includePayments = false): array
     {
         $now = SchoolClock::now();
 
         $calendarEvents = Event::query()
             ->with(['exemptionTypes', 'department'])
             ->withCount('gateEvents')
-            ->withCount(['payments as paid_count' => fn ($q) => $q->where('is_paid', true)])
+            ->when($includePayments, fn ($q) => $q->withCount(['payments as paid_count' => fn ($p) => $p->where('is_paid', true)]))
             ->whereNull('cancelled_at')
             ->orderBy('event_date')
             ->orderBy('start_time')
             ->orderBy('id')
             ->get()
-            ->map(fn (Event $event) => $this->serializeEvent($event, $now))
+            ->map(fn (Event $event) => $this->serializeEvent($event, $now, $includePayments))
             ->values()
             ->all();
 
         $upcomingMajor = Event::query()
             ->with(['exemptionTypes', 'department'])
             ->withCount('gateEvents')
-            ->withCount(['payments as paid_count' => fn ($q) => $q->where('is_paid', true)])
+            ->when($includePayments, fn ($q) => $q->withCount(['payments as paid_count' => fn ($p) => $p->where('is_paid', true)]))
             ->upcoming($now)
             ->where('event_type', EventType::Major->value)
             ->limit(6)
             ->get()
-            ->map(fn (Event $event) => $this->serializeEvent($event, $now))
+            ->map(fn (Event $event) => $this->serializeEvent($event, $now, $includePayments))
             ->values()
             ->all();
 
         $archive = Event::query()
             ->with(['exemptionTypes', 'department'])
             ->withCount('gateEvents')
-            ->withCount(['payments as paid_count' => fn ($q) => $q->where('is_paid', true)])
+            ->when($includePayments, fn ($q) => $q->withCount(['payments as paid_count' => fn ($p) => $p->where('is_paid', true)]))
             ->past($now)
             ->limit(25)
             ->get()
-            ->map(function (Event $event) use ($now) {
-                $serialized = $this->serializeEvent($event, $now);
+            ->map(function (Event $event) use ($now, $includePayments) {
+                $serialized = $this->serializeEvent($event, $now, $includePayments);
                 $serialized['departments'] = $this->departmentHeadcounts($event);
                 $serialized['total_attendees'] = $this->totalDistinctAttendees($event);
 
@@ -462,9 +462,9 @@ final class EventManagementService
     }
 
     /** @return array<string, mixed> */
-    private function serializeEvent(Event $event, $now): array
+    private function serializeEvent(Event $event, $now, bool $includePayments = false): array
     {
-        return [
+        $payload = [
             'id' => $event->id,
             'name' => $event->name,
             'event_type' => $event->event_type->value,
@@ -484,12 +484,17 @@ final class EventManagementService
             'is_active' => $event->isCurrentlyActive($now),
             'is_cancelled' => $event->cancelled_at !== null,
             'has_scans' => (int) ($event->gate_events_count ?? 0) > 0,
-            'paid_count' => (int) ($event->paid_count ?? 0),
             'exemption_type_ids' => $event->exemptionTypes->pluck('id')->values()->all(),
             'exemption_types' => $event->exemptionTypes
                 ->map(fn (ExemptionType $t) => ['id' => $t->id, 'name' => $t->name])
                 ->values()
                 ->all(),
         ];
+
+        if ($includePayments) {
+            $payload['paid_count'] = (int) ($event->paid_count ?? 0);
+        }
+
+        return $payload;
     }
 }

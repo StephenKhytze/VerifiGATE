@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Events;
 
+use App\Enums\Accounts\Permission;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Events\StoreEventRequest;
 use App\Http\Requests\Events\UpdateEventRequest;
@@ -20,9 +21,15 @@ class EventManagementController extends Controller
 {
     public function index(Request $request, EventManagementService $service, ViewerPresenter $viewer): Response
     {
+        $user = $request->user();
+        $canManage = $user->hasPermission(Permission::ManageEvents);
+        $canMarkPayment = $user->hasPermission(Permission::MarkEventPayment);
+
+        abort_unless($canManage || $canMarkPayment, 403);
+
         return Inertia::render('events/index', [
-            'viewer' => $viewer->for($request->user(), 'admin'),
-            ...$service->pagePayload(),
+            'viewer' => $viewer->for($user, 'admin'),
+            ...$service->pagePayload($canMarkPayment),
         ]);
     }
 

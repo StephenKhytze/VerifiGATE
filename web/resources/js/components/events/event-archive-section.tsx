@@ -5,12 +5,14 @@ import type { ArchivedEventItem } from '@/types/events';
 
 type Props = {
     archive: ArchivedEventItem[];
+    canMarkPayment: boolean;
     onInspectEvent: (event: ArchivedEventItem) => void;
     onOpenPayments: (event: ArchivedEventItem) => void;
 };
 
 export default function EventArchiveSection({
     archive,
+    canMarkPayment,
     onInspectEvent,
     onOpenPayments,
 }: Props) {
@@ -91,7 +93,7 @@ export default function EventArchiveSection({
                                                 Attendees
                                             </div>
                                         </div>
-                                        {event.requires_ticket && (
+                                        {event.requires_ticket && canMarkPayment && (
                                             <button
                                                 type="button"
                                                 onClick={() =>

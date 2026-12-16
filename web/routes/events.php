@@ -5,8 +5,8 @@ use App\Http\Controllers\Events\EventPaymentController;
 use Illuminate\Support\Facades\Route;
 
 // Mounted under /events with web + auth middleware (see bootstrap/app.php).
+// Viewing /events requires events.manage or events.mark_payment (checked in controller).
 Route::get('/', [EventManagementController::class, 'index'])
-    ->middleware('can:events.view')
     ->name('events.index');
 
 // Read-only event feed for Student Management teammate integration.
@@ -44,7 +44,7 @@ Route::get('{event}/letter', [EventManagementController::class, 'letter'])
 
 Route::get('{event}/payments', [EventPaymentController::class, 'index'])
     ->whereNumber('event')
-    ->middleware('can:events.view')
+    ->middleware('can:events.mark_payment')
     ->name('events.payments.index');
 
 Route::post('{event}/payments', [EventPaymentController::class, 'update'])

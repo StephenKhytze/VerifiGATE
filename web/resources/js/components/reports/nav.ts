@@ -13,8 +13,8 @@ export type ReportsNavItem = {
     title: string;
     icon: LucideIcon;
     href?: string;
-    /** Hidden from accounts that do not have this permission key. */
-    permission?: string;
+    /** Hidden from accounts that do not have this permission key (any match if array). */
+    permission?: string | string[];
 };
 export type ReportsNavGroup = { heading?: string; items: ReportsNavItem[] };
 
@@ -75,7 +75,7 @@ export const NAV: Record<Viewer['role'], ReportsNavGroup[]> = {
                     title: 'Event',
                     icon: Users,
                     href: '/events',
-                    permission: 'events.view',
+                    permission: ['events.manage', 'events.mark_payment'],
                 },
                 {
                     title: 'Student',

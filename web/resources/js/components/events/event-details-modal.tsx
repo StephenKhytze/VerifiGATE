@@ -662,7 +662,7 @@ export default function EventDetailsModal({
                                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold hover:bg-neutral-50"
                                 >
                                     <Ticket className="size-4" />
-                                    Payment List ({editing.paid_count})
+                                    Payment List ({editing.paid_count ?? 0})
                                 </button>
                             )}
                             {editing && canManage && !editing.is_cancelled && (

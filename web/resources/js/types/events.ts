@@ -28,7 +28,7 @@ export type EventItem = {
     is_active: boolean;
     is_cancelled: boolean;
     has_scans: boolean;
-    paid_count: number;
+    paid_count?: number;
     exemption_type_ids: number[];
     exemption_types: ExemptionTypeOption[];
 };

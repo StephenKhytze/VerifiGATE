@@ -43,7 +43,9 @@ it('requires authentication for all event endpoints', function () {
 it('allows admin full access to event management and payment marking', function () {
     $admin = User::factory()->admin()->create();
 
-    $this->actingAs($admin)->get('/events')->assertOk();
+    $page = $this->actingAs($admin)->get('/events')->assertOk();
+    expect($page->viewData('page')['props']['events'][0])->toHaveKey('paid_count');
+
     $this->actingAs($admin)->getJson('/events/feed')->assertOk();
     $this->actingAs($admin)->getJson('/events/overlaps?event_date=2026-12-20')->assertOk();
     $this->actingAs($admin)->get("/events/{$this->event->id}/letter")->assertOk();
@@ -54,12 +56,17 @@ it('allows admin full access to event management and payment marking', function 
     ])->assertOk();
 });
 
-it('allows faculty and guard to view events but blocks managing and payment marking by default', function () {
+it('keeps faculty and guard off /events and both payment routes while preserving feed and letter view', function () {
     foreach ([User::factory()->faculty()->create(), User::factory()->guard()->create()] as $user) {
-        $this->actingAs($user)->get('/events')->assertOk();
         $this->actingAs($user)->getJson('/events/feed')->assertOk();
         $this->actingAs($user)->get("/events/{$this->event->id}/letter")->assertOk();
-        $this->actingAs($user)->getJson("/events/{$this->event->id}/payments")->assertOk();
+
+        $this->actingAs($user)->get('/events')->assertForbidden();
+        $this->actingAs($user)->getJson("/events/{$this->event->id}/payments")->assertForbidden();
+        $this->actingAs($user)->postJson("/events/{$this->event->id}/payments", [
+            'student_ids' => [$this->student->id],
+            'is_paid' => true,
+        ])->assertForbidden();
 
         $this->actingAs($user)->getJson('/events/overlaps?event_date=2026-12-20')->assertForbidden();
         $this->actingAs($user)->postJson('/events', [
@@ -78,14 +85,10 @@ it('allows faculty and guard to view events but blocks managing and payment mark
         ])->assertForbidden();
         $this->actingAs($user)->postJson("/events/{$this->event->id}/cancel")->assertForbidden();
         $this->actingAs($user)->deleteJson("/events/{$this->event->id}")->assertForbidden();
-        $this->actingAs($user)->postJson("/events/{$this->event->id}/payments", [
-            'student_ids' => [$this->student->id],
-            'is_paid' => true,
-        ])->assertForbidden();
     }
 });
 
-it('allows a designated user with events.mark_payment override to mark payments without events.manage', function () {
+it('allows a user with only events.mark_payment override to open /events and mark payments without managing events', function () {
     $staff = User::factory()->faculty()->create();
     DB::table('user_permissions')->insert([
         'user_id' => $staff->id,
@@ -93,6 +96,8 @@ it('allows a designated user with events.mark_payment override to mark payments 
         'allowed' => true,
     ]);
 
+    $this->actingAs($staff)->get('/events')->assertOk();
+    $this->actingAs($staff)->getJson("/events/{$this->event->id}/payments")->assertOk();
     $this->actingAs($staff)->postJson("/events/{$this->event->id}/payments", [
         'student_ids' => [$this->student->id],
         'is_paid' => true,
@@ -105,9 +110,28 @@ it('allows a designated user with events.mark_payment override to mark payments 
         'requires_ticket' => false,
         'requires_uniform_check' => false,
     ])->assertForbidden();
+    $this->actingAs($staff)->deleteJson("/events/{$this->event->id}")->assertForbidden();
 });
 
-it('blocks viewing events, letters, feed, and payments when events.view is revoked', function () {
+it('omits payment data on /events when user has events.manage without events.mark_payment', function () {
+    $manager = User::factory()->faculty()->create();
+    DB::table('user_permissions')->insert([
+        'user_id' => $manager->id,
+        'permission' => 'events.manage',
+        'allowed' => true,
+    ]);
+
+    $page = $this->actingAs($manager)->get('/events')->assertOk();
+    expect($page->viewData('page')['props']['events'][0])->not->toHaveKey('paid_count');
+
+    $this->actingAs($manager)->getJson("/events/{$this->event->id}/payments")->assertForbidden();
+    $this->actingAs($manager)->postJson("/events/{$this->event->id}/payments", [
+        'student_ids' => [$this->student->id],
+        'is_paid' => true,
+    ])->assertForbidden();
+});
+
+it('blocks feed and letter routes when events.view is revoked', function () {
     $faculty = User::factory()->faculty()->create();
     DB::table('user_permissions')->insert([
         'user_id' => $faculty->id,
@@ -115,8 +139,6 @@ it('blocks viewing events, letters, feed, and payments when events.view is revok
         'allowed' => false,
     ]);
 
-    $this->actingAs($faculty)->get('/events')->assertForbidden();
     $this->actingAs($faculty)->getJson('/events/feed')->assertForbidden();
     $this->actingAs($faculty)->get("/events/{$this->event->id}/letter")->assertForbidden();
-    $this->actingAs($faculty)->getJson("/events/{$this->event->id}/payments")->assertForbidden();
 });

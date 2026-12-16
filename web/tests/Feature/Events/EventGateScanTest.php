@@ -480,3 +480,44 @@ it('auto-approves faculty and employee scans during a ticketed event without Eve
     expect($empEvent->event_id)->toBe($event->id)
         ->and($empEvent->flags)->toBeEmpty();
 });
+
+it('never activates event mode for a cancelled event across currentActive, scans, and guard/student screens', function () {
+    $nowManila = CarbonImmutable::parse('2026-12-14 14:00:00', 'Asia/Manila');
+    CarbonImmutable::setTestNow($nowManila->utc());
+
+    $sy = SchoolYear::where('is_current', true)->firstOrFail();
+    Event::create([
+        'school_year_id' => $sy->id,
+        'name' => 'Cancelled Ticketed Gala',
+        'event_type' => EventType::Major,
+        'event_date' => '2026-12-14',
+        'requires_ticket' => true,
+        'requires_uniform_check' => true,
+        'cancelled_at' => $nowManila->subHour()->utc(),
+    ]);
+
+    expect(Event::currentActive())->toBeNull();
+
+    // Guard attendance toggle stays enabled and event banner stays null
+    $this->actingAs($this->guardUser)->getJson('/gate/state')
+        ->assertOk()
+        ->assertJsonPath('event', null)
+        ->assertJsonPath('attendance.toggle', true);
+
+    $this->actingAs($this->guardUser)
+        ->postJson('/gate/attendance-mode', ['status' => 'late'])
+        ->assertOk();
+
+    // Student screen has no event banner
+    $screen = $this->actingAs($this->guardUser)->getJson('/gate/screen-state')->assertOk();
+    expect($screen->json())->not->toHaveKey('event');
+
+    // Regular student scan gets no event_id, no EventUnpaid flag, and normal attendance stamp
+    fakeStudentOcr('H24-0137', 'JUAN MIGUEL C. DE GUZMAN');
+    $res = postGateScan($this)->assertOk()->assertJsonPath('result', 'approved');
+    $gateEvent = GateEvent::findOrFail($res->json('event_id'));
+
+    expect($gateEvent->event_id)->toBeNull()
+        ->and($gateEvent->attendance_status)->toBe(AttendanceStatus::Late)
+        ->and($gateEvent->flags->pluck('reason')->all())->not->toContain(FlagReason::EventUnpaid);
+});

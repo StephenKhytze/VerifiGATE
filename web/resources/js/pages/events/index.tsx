@@ -200,7 +200,7 @@ export default function EventsIndex({
                                         >
                                             Event Details
                                         </button>
-                                        {ev.requires_ticket && (
+                                        {ev.requires_ticket && canMarkPayment && (
                                             <button
                                                 type="button"
                                                 onClick={() =>
@@ -209,7 +209,7 @@ export default function EventsIndex({
                                                 className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-xs font-semibold hover:bg-neutral-100"
                                             >
                                                 <Ticket className="size-3.5" />
-                                                Payments ({ev.paid_count})
+                                                Payments ({ev.paid_count ?? 0})
                                             </button>
                                         )}
                                     </div>
@@ -357,6 +357,7 @@ export default function EventsIndex({
                 {/* Attendance Archive */}
                 <EventArchiveSection
                     archive={archive}
+                    canMarkPayment={canMarkPayment}
                     onInspectEvent={(event) =>
                         setModalMode({ kind: 'edit', event })
                     }
@@ -376,7 +377,7 @@ export default function EventsIndex({
                 exemptionTypes={exemptionTypes}
                 departments={departments}
                 canManage={canManage}
-                canViewPayments={true}
+                canViewPayments={canMarkPayment}
                 onClose={() => setModalMode(null)}
                 onOpenPayments={(ev) => setPaymentsEvent(ev)}
             />
