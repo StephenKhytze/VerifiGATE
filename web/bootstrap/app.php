@@ -28,6 +28,8 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->group(base_path('routes/accounts.php'));
             Route::middleware(['web', 'auth'])->prefix('logs')
                 ->group(base_path('routes/logs.php'));
+            Route::middleware(['web', 'auth'])->prefix('events')
+                ->group(base_path('routes/events.php'));
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {

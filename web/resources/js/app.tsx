@@ -30,6 +30,8 @@ void createInertiaApp({
                 return ReportsLayout;
             case name.startsWith('school-logs/'):
                 return ReportsLayout;
+            case name.startsWith('events/'):
+                return ReportsLayout;
             default:
                 return AppLayout;
         }

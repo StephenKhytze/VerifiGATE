@@ -45,7 +45,8 @@ def get_active_event_exemptions(cursor, at=None):
       """
       SELECT id, requires_uniform_check
       FROM events
-      WHERE event_date = %s
+      WHERE cancelled_at IS NULL
+        AND event_date = %s
         AND (start_time IS NULL OR start_time <= %s)
         AND (end_time IS NULL OR end_time >= %s)
       ORDER BY requires_ticket DESC,

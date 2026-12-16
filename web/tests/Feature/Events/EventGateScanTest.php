@@ -431,3 +431,52 @@ it('switches gate event mode strictly at Asia/Manila start_time and end_time edg
         }
     }
 });
+
+it('auto-approves faculty and employee scans during a ticketed event without EventUnpaid', function () {
+    $nowManila = CarbonImmutable::parse('2026-12-14 14:00:00', 'Asia/Manila');
+    CarbonImmutable::setTestNow($nowManila->utc());
+
+    $sy = SchoolYear::where('is_current', true)->firstOrFail();
+    $event = Event::create([
+        'school_year_id' => $sy->id,
+        'name' => 'Ticketed Major Event',
+        'event_type' => EventType::Major,
+        'event_date' => '2026-12-14',
+        'requires_ticket' => true,
+        'requires_uniform_check' => true,
+    ]);
+
+    $box = [[0, 0], [9, 0], [9, 9], [0, 9]];
+    Http::fake([
+        '*/ocr' => Http::sequence()
+            ->push([
+                'lines' => [
+                    ['text' => 'LAGUNA COLLEGE FACULTY', 'confidence' => 0.99, 'box' => $box],
+                    ['text' => 'CARLA M. REYES', 'confidence' => 0.97, 'box' => $box],
+                    ['text' => 'FAC-9001', 'confidence' => 0.96, 'box' => $box],
+                ],
+                'mean_confidence' => 0.97,
+                'type_hint' => 'lc_card',
+            ])
+            ->push([
+                'lines' => [
+                    ['text' => 'LAGUNA COLLEGE STAFF', 'confidence' => 0.99, 'box' => $box],
+                    ['text' => 'RICARDO S. BAUTISTA', 'confidence' => 0.97, 'box' => $box],
+                    ['text' => 'EMP-9001', 'confidence' => 0.96, 'box' => $box],
+                ],
+                'mean_confidence' => 0.97,
+                'type_hint' => 'lc_card',
+            ]),
+        '*/crops/*' => Http::response('JPEGBYTES', 200),
+    ]);
+
+    $facRes = postGateScan($this)->assertOk()->assertJsonPath('result', 'approved');
+    $facEvent = GateEvent::findOrFail($facRes->json('event_id'));
+    expect($facEvent->event_id)->toBe($event->id)
+        ->and($facEvent->flags)->toBeEmpty();
+
+    $empRes = postGateScan($this)->assertOk()->assertJsonPath('result', 'approved');
+    $empEvent = GateEvent::findOrFail($empRes->json('event_id'));
+    expect($empEvent->event_id)->toBe($event->id)
+        ->and($empEvent->flags)->toBeEmpty();
+});

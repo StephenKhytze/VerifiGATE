@@ -25,6 +25,7 @@ class Event extends Model
             'requires_ticket' => 'boolean',
             'requires_uniform_check' => 'boolean',
             'capacity' => 'integer',
+            'cancelled_at' => 'datetime',
         ];
     }
 
@@ -86,6 +87,7 @@ class Event extends Model
         $time = $now->format('H:i:s');
 
         return $query
+            ->whereNull('cancelled_at')
             ->whereDate('event_date', $date)
             ->where(fn (Builder $q) => $q->whereNull('start_time')->orWhere('start_time', '<=', $time))
             ->where(fn (Builder $q) => $q->whereNull('end_time')->orWhere('end_time', '>=', $time));
@@ -115,6 +117,7 @@ class Event extends Model
         $time = $now->format('H:i:s');
 
         return $query
+            ->whereNull('cancelled_at')
             ->where(function (Builder $q) use ($date, $time) {
                 $q->whereDate('event_date', '>', $date)
                     ->orWhere(function (Builder $today) use ($date, $time) {
@@ -127,7 +130,7 @@ class Event extends Model
             ->orderBy('id');
     }
 
-    /** Events whose date or end_time has already passed in Asia/Manila. */
+    /** Events whose date or end_time has already passed in Asia/Manila, or that were cancelled/archived. */
     public function scopePast(Builder $query, ?CarbonInterface $at = null): Builder
     {
         $now = $at ? SchoolClock::local($at) : SchoolClock::now();
@@ -136,7 +139,8 @@ class Event extends Model
 
         return $query
             ->where(function (Builder $q) use ($date, $time) {
-                $q->whereDate('event_date', '<', $date)
+                $q->whereNotNull('cancelled_at')
+                    ->orWhereDate('event_date', '<', $date)
                     ->orWhere(function (Builder $today) use ($date, $time) {
                         $today->whereDate('event_date', $date)
                             ->whereNotNull('end_time')
@@ -148,7 +152,7 @@ class Event extends Model
             ->orderByDesc('id');
     }
 
-    /** Events whose window overlaps with the given Manila date and optional time bounds. */
+    /** Non-cancelled events whose window overlaps with the given Manila date and optional time bounds. */
     public function scopeOverlapping(
         Builder $query,
         string $eventDate,
@@ -160,6 +164,7 @@ class Event extends Model
         $end = self::normalizeTime($endTime);
 
         return $query
+            ->whereNull('cancelled_at')
             ->whereDate('event_date', $eventDate)
             ->when($ignoreEventId !== null, fn (Builder $q) => $q->where('id', '!=', $ignoreEventId))
             ->when($end !== null, fn (Builder $q) => $q->where(fn (Builder $w) => $w->whereNull('start_time')->orWhere('start_time', '<=', $end)))
@@ -178,6 +183,10 @@ class Event extends Model
 
     public function isCurrentlyActive(?CarbonInterface $at = null): bool
     {
+        if ($this->cancelled_at !== null) {
+            return false;
+        }
+
         $now = $at ? SchoolClock::local($at) : SchoolClock::now();
         $date = $now->toDateString();
         $time = $now->format('H:i:s');
