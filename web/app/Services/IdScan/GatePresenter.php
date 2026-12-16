@@ -5,6 +5,7 @@ namespace App\Services\IdScan;
 use App\Enums\Gate\Direction;
 use App\Enums\Gate\GateStatus;
 use App\Enums\Gate\PersonType;
+use App\Models\Event;
 use App\Models\GateEvent;
 use App\Models\Section;
 use App\Enums\Gate\SmsStatus;
@@ -67,6 +68,18 @@ final class GatePresenter
             SmsStatus::Skipped => 'No contact on file',
             default => 'Pending',
         };
+    }
+
+    /** @return array{id: int, name: string, event_type: string, requires_ticket: bool, requires_uniform_check: bool} */
+    public function eventBanner(Event $event): array
+    {
+        return [
+            'id' => $event->id,
+            'name' => $event->name,
+            'event_type' => $event->event_type->value,
+            'requires_ticket' => $event->requires_ticket,
+            'requires_uniform_check' => $event->requires_uniform_check,
+        ];
     }
 
     /** Full card for the guard's main panel. */

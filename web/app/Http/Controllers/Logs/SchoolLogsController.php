@@ -310,6 +310,7 @@ class SchoolLogsController extends Controller
         'sms_status' => $smsStatus,
         'decided_by_label' => $decidedByName,
         'stored_attendance_status' => $ev->attendance_status ?? null,
+        'is_event_entry' => ! empty($ev->event_id),
       ];
 
       if (!isset($groupedScans[$compositeKey])) {
@@ -486,12 +487,14 @@ class SchoolLogsController extends Controller
       }
 
       // if marked with attendance flag, use that (mapping Gate's 'on_time' -> 'present')
-      // if not, evaluate from the schedule
+      // if not, event entries count as present on campus without schedule lateness; regular logs evaluate schedule
       $storedStatus = $detail['stored_attendance_status'];
       if ($storedStatus === 'on_time') {
         $attStatus = 'present';
       } elseif (in_array($storedStatus, ['present', 'absent', 'late'], true)) {
         $attStatus = $storedStatus;
+      } elseif (!empty($detail['is_event_entry']) && $item['person_type'] !== 'visitor') {
+        $attStatus = 'present';
       } else {
         $attStatus = $evaluateSchedule(
           $item['person_type'],
