@@ -6,8 +6,10 @@ use App\Enums\Gate\GateStatus;
 use App\Enums\Gate\PersonType;
 use App\Enums\Gate\VerificationMethod;
 use App\Models\Department;
+use App\Models\Employee;
 use App\Models\Event;
 use App\Models\ExemptionType;
+use App\Models\Faculty;
 use App\Models\GateEvent;
 use App\Models\SchoolYear;
 use App\Models\Student;
@@ -272,4 +274,43 @@ it('renders /events with archive department headcounts and serves the read-only 
             'id' => $civilian->id,
             'name' => 'Civilian',
         ]);
+});
+
+it('sums archive department headcounts cleanly across students, faculty, employees, and distinct visitors', function () {
+    $sy = SchoolYear::where('is_current', true)->firstOrFail();
+    $student = Student::firstOrFail();
+    $faculty = Faculty::firstOrFail();
+    $employee = Employee::firstOrFail();
+
+    $past = Event::create([
+        'school_year_id' => $sy->id,
+        'name' => 'Mixed Participant Archive',
+        'event_type' => EventType::Major,
+        'event_date' => '2020-02-10',
+    ]);
+
+    foreach ([
+        ['person_type' => PersonType::Student, 'student_id' => $student->id],
+        ['person_type' => PersonType::Faculty, 'faculty_id' => $faculty->id],
+        ['person_type' => PersonType::Employee, 'employee_id' => $employee->id],
+        ['person_type' => PersonType::Visitor, 'visitor_name' => 'REPEAT GUEST'],
+        ['person_type' => PersonType::Visitor, 'visitor_name' => 'REPEAT GUEST'],
+    ] as $row) {
+        GateEvent::create([
+            'school_year_id' => $sy->id,
+            'direction' => Direction::In,
+            'status' => GateStatus::Approved,
+            'verification_method' => VerificationMethod::OcrAuto,
+            'event_id' => $past->id,
+            'scanned_at' => now()->subYears(2),
+            ...$row,
+        ]);
+    }
+
+    $pageRes = $this->actingAs($this->admin)->get('/events')->assertOk();
+    $row = collect($pageRes->viewData('page')['props']['archive'])->firstWhere('id', $past->id);
+
+    expect($row)->not->toBeNull()
+        ->and($row['total_attendees'])->toBe(4)
+        ->and(array_sum(array_column($row['departments'], 'attendees')))->toBe(4);
 });

@@ -68,8 +68,9 @@ final class EventManagementService
             ->get()
             ->map(function (Event $event) use ($now, $includePayments) {
                 $serialized = $this->serializeEvent($event, $now, $includePayments);
-                $serialized['departments'] = $this->departmentHeadcounts($event);
-                $serialized['total_attendees'] = $this->totalDistinctAttendees($event);
+                $departments = $this->departmentHeadcounts($event);
+                $serialized['departments'] = $departments;
+                $serialized['total_attendees'] = array_sum(array_column($departments, 'attendees'));
 
                 return $serialized;
             })
@@ -407,9 +408,11 @@ final class EventManagementService
     /** @return list<array{department: string, attendees: int}> */
     private function departmentHeadcounts(Event $event): array
     {
+        $totals = [];
+
         $studentRows = GateEvent::query()
-            ->join('students', 'students.id', '=', 'gate_events.student_id')
-            ->join('sections', 'sections.id', '=', 'students.section_id')
+            ->leftJoin('students', 'students.id', '=', 'gate_events.student_id')
+            ->leftJoin('sections', 'sections.id', '=', 'students.section_id')
             ->leftJoin('programs', 'programs.id', '=', 'sections.program_id')
             ->leftJoin('departments', 'departments.id', '=', 'programs.department_id')
             ->where('gate_events.event_id', $event->id)
@@ -418,47 +421,64 @@ final class EventManagementService
             ->whereIn('gate_events.status', self::APPROVED)
             ->selectRaw("COALESCE(departments.name, CASE sections.level WHEN 'junior_high' THEN 'Junior High School' WHEN 'senior_high' THEN 'Senior High School' ELSE 'Unassigned' END) as department_label, COUNT(DISTINCT gate_events.student_id) as attendees")
             ->groupBy('department_label')
-            ->orderByDesc('attendees')
-            ->orderBy('department_label')
             ->get();
 
-        $out = $studentRows->map(fn ($r) => [
-            'department' => (string) $r->department_label,
-            'attendees' => (int) $r->attendees,
-        ])->values()->all();
+        foreach ($studentRows as $r) {
+            $label = (string) $r->department_label;
+            $totals[$label] = ($totals[$label] ?? 0) + (int) $r->attendees;
+        }
+
+        $facultyRows = GateEvent::query()
+            ->leftJoin('faculties', 'faculties.id', '=', 'gate_events.faculty_id')
+            ->leftJoin('departments', 'departments.id', '=', 'faculties.department_id')
+            ->where('gate_events.event_id', $event->id)
+            ->where('gate_events.direction', Direction::In->value)
+            ->where('gate_events.person_type', PersonType::Faculty->value)
+            ->whereIn('gate_events.status', self::APPROVED)
+            ->selectRaw("COALESCE(departments.name, 'Faculty') as department_label, COUNT(DISTINCT gate_events.faculty_id) as attendees")
+            ->groupBy('department_label')
+            ->get();
+
+        foreach ($facultyRows as $r) {
+            $label = (string) $r->department_label;
+            $totals[$label] = ($totals[$label] ?? 0) + (int) $r->attendees;
+        }
+
+        $employeeCount = GateEvent::query()
+            ->where('event_id', $event->id)
+            ->where('direction', Direction::In->value)
+            ->where('person_type', PersonType::Employee->value)
+            ->whereIn('status', self::APPROVED)
+            ->distinct('employee_id')
+            ->count('employee_id');
+
+        if ($employeeCount > 0) {
+            $totals['Staff / Employees'] = ($totals['Staff / Employees'] ?? 0) + $employeeCount;
+        }
 
         $visitorCount = GateEvent::query()
             ->where('event_id', $event->id)
             ->where('direction', Direction::In->value)
             ->where('person_type', PersonType::Visitor->value)
             ->whereIn('status', self::APPROVED)
+            ->get(['id', 'visitor_name'])
+            ->unique(fn ($r) => $r->visitor_name ?? "id:{$r->id}")
             ->count();
 
         if ($visitorCount > 0) {
-            $out[] = ['department' => 'Visitors / Non-LC', 'attendees' => $visitorCount];
+            $totals['Visitors / Non-LC'] = ($totals['Visitors / Non-LC'] ?? 0) + $visitorCount;
         }
 
+        $out = [];
+        foreach ($totals as $department => $attendees) {
+            if ($attendees > 0) {
+                $out[] = ['department' => $department, 'attendees' => $attendees];
+            }
+        }
+
+        usort($out, fn ($a, $b) => [$b['attendees'], $a['department']] <=> [$a['attendees'], $b['department']]);
+
         return $out;
-    }
-
-    private function totalDistinctAttendees(Event $event): int
-    {
-        $students = GateEvent::query()
-            ->where('event_id', $event->id)
-            ->where('direction', Direction::In->value)
-            ->where('person_type', PersonType::Student->value)
-            ->whereIn('status', self::APPROVED)
-            ->distinct('student_id')
-            ->count('student_id');
-
-        $nonStudents = GateEvent::query()
-            ->where('event_id', $event->id)
-            ->where('direction', Direction::In->value)
-            ->where('person_type', '!=', PersonType::Student->value)
-            ->whereIn('status', self::APPROVED)
-            ->count();
-
-        return $students + $nonStudents;
     }
 
     /** @return array<string, mixed> */
