@@ -292,6 +292,37 @@ export default function GateGuard() {
                     </div>
                 </div>
 
+                {data?.event && (
+                    <div
+                        className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 px-4 py-3"
+                        style={{ borderColor: GREEN, backgroundColor: '#F3FAF3' }}
+                    >
+                        <div className="flex flex-wrap items-center gap-3">
+                            <span
+                                className="rounded-md px-2.5 py-1 text-sm font-bold text-white"
+                                style={{ backgroundColor: GREEN }}
+                            >
+                                EVENT MODE
+                            </span>
+                            <span className="text-xl font-bold">
+                                {data.event.name}
+                            </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                            <span className="rounded-full border border-neutral-300 bg-white px-3 py-1">
+                                {data.event.requires_ticket
+                                    ? 'Ticket Required'
+                                    : 'No Ticket Required'}
+                            </span>
+                            <span className="rounded-full border border-neutral-300 bg-white px-3 py-1">
+                                {data.event.requires_uniform_check
+                                    ? 'Uniform Check On'
+                                    : 'Uniform Check Skipped'}
+                            </span>
+                        </div>
+                    </div>
+                )}
+
                 {error && (
                     <div
                         className="mt-4 rounded-lg p-3 text-white"

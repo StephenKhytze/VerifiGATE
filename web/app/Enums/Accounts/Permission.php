@@ -27,6 +27,7 @@ enum Permission: string
     case ViewEvents = 'events.view';
     case ManageEvents = 'events.manage';
     case EventEntry = 'events.entry';
+    case MarkEventPayment = 'events.mark_payment';
 
     case MarkAttendance = 'attendance.mark';
     case ViewClasses = 'classes.view';
@@ -51,7 +52,8 @@ enum Permission: string
 
             self::ViewVisitors, self::ManageVisitors, self::AuthorizePickups => PermissionSection::Visitors,
 
-            self::ViewEvents, self::ManageEvents, self::EventEntry => PermissionSection::EventManagement,
+            self::ViewEvents, self::ManageEvents, self::EventEntry,
+            self::MarkEventPayment => PermissionSection::EventManagement,
 
             self::MarkAttendance, self::ViewClasses, self::ManageClasses => PermissionSection::AttendanceClasses,
 
@@ -83,6 +85,7 @@ enum Permission: string
             self::ViewEvents => 'View Events',
             self::ManageEvents => 'Manage Events',
             self::EventEntry => 'Event Entry',
+            self::MarkEventPayment => 'Mark Event Payments',
             self::MarkAttendance => 'Mark Attendance',
             self::ViewClasses => 'View Classes',
             self::ManageClasses => 'Manage Classes',
@@ -115,6 +118,7 @@ enum Permission: string
             self::ViewEvents => 'Allows the user to view events.',
             self::ManageEvents => 'Allows the user to create and edit events.',
             self::EventEntry => 'Allows the user to check people in at an event.',
+            self::MarkEventPayment => 'Allows the user to mark students as paid or unpaid for ticketed events.',
             self::MarkAttendance => 'Allows the user to mark attendance.',
             self::ViewClasses => 'Allows the user to view classes.',
             self::ManageClasses => 'Allows the user to create and edit classes.',

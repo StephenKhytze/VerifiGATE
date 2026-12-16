@@ -83,6 +83,11 @@ export default function GateScreen() {
                     <br />
                     with Uniform Checker System
                 </p>
+                {s.event && (
+                    <div className="mt-[1.5vh] inline-block rounded-full bg-[#2B8132]/85 px-6 py-1.5 text-[2.2vw] font-semibold text-white shadow">
+                        Event: {s.event.name}
+                    </div>
+                )}
             </header>
 
             <main className="relative z-10 flex flex-1 flex-col items-center justify-center gap-[5vh] text-center">

@@ -13,8 +13,13 @@ use Illuminate\Support\Collection;
 final class ScanRouter
 {
     /** @param Collection<int, Exemption> $exemptions today's exemptions for this student */
-    public function route(Identity $id, UniformResult $uniform, bool $inside, Collection $exemptions): Decision
-    {
+    public function route(
+        Identity $id,
+        UniformResult $uniform,
+        bool $inside,
+        Collection $exemptions,
+        ?EventContext $event = null,
+    ): Decision {
         $t = config('verifigate.thresholds');
         $flags = $id->flags;
 
@@ -38,23 +43,31 @@ final class ScanRouter
 
         $exemptionId = null;
         if ($id->type === PersonType::Student) {
-            switch ($uniform->status) {
-                case UniformStatus::Compliant:
-                    break;
-                case UniformStatus::NonCompliant:
-                    $explained = $this->explaining($exemptions, $uniform->detectedLabel);
-                    if ($explained) {
-                        $exemptionId = $explained->id;
-                    } else {
-                        $flags[] = FlagReason::UniformNonCompliant;
-                    }
-                    break;
-                case UniformStatus::LowConfidence:
-                    $flags[] = FlagReason::UniformLowConfidence;
-                    break;
-                case UniformStatus::Unavailable:
-                    $flags[] = FlagReason::UniformUnavailable;
-                    break;
+            if ($event !== null && $event->requiresTicket && ! $event->isPaid) {
+                $flags[] = FlagReason::EventUnpaid;
+            }
+
+            if ($event === null || $event->requiresUniformCheck) {
+                switch ($uniform->status) {
+                    case UniformStatus::Compliant:
+                        break;
+                    case UniformStatus::NonCompliant:
+                        $explained = $this->explaining($exemptions, $uniform->detectedLabel);
+                        if ($explained) {
+                            $exemptionId = $explained->id;
+                        } elseif ($event !== null && $this->eventExplains($event->allowedExemptionNames, $uniform->detectedLabel)) {
+                            // Event-wide exemptions allow entry without fabricating per-student exemption rows.
+                        } else {
+                            $flags[] = FlagReason::UniformNonCompliant;
+                        }
+                        break;
+                    case UniformStatus::LowConfidence:
+                        $flags[] = FlagReason::UniformLowConfidence;
+                        break;
+                    case UniformStatus::Unavailable:
+                        $flags[] = FlagReason::UniformUnavailable;
+                        break;
+                }
             }
         }
 
@@ -74,10 +87,29 @@ final class ScanRouter
         $label = $label ? Names::norm($label) : null;
 
         return $exemptions->first(function (Exemption $e) use ($label) {
-            $name = Names::norm($e->type->name);
-
-            return in_array($name, config('verifigate.any_clothes_exemptions'), true)
-                || ($label !== null && $name === $label);
+            return $this->matchesExemptionName($e->type->name, $label);
         });
+    }
+
+    /** @param list<string> $allowedNames */
+    private function eventExplains(array $allowedNames, ?string $label): bool
+    {
+        $label = $label ? Names::norm($label) : null;
+
+        foreach ($allowedNames as $exemptionName) {
+            if ($this->matchesExemptionName($exemptionName, $label)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function matchesExemptionName(string $exemptionName, ?string $normalizedLabel): bool
+    {
+        $name = Names::norm($exemptionName);
+
+        return in_array($name, config('verifigate.any_clothes_exemptions'), true)
+            || ($normalizedLabel !== null && $name === $normalizedLabel);
     }
 }

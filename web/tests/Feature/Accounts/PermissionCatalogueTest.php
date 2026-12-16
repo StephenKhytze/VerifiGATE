@@ -42,3 +42,10 @@ it('has a default list for every account type', function () {
         expect(config('verifigate.accounts.role_defaults'))->toHaveKey($type->value);
     }
 });
+
+it('includes Mark Event Payments in Event Management for admins only by default', function () {
+    expect(Permission::MarkEventPayment->section())->toBe(PermissionSection::EventManagement)
+        ->and(Permission::MarkEventPayment->label())->toBe('Mark Event Payments')
+        ->and(config('verifigate.accounts.role_defaults.faculty'))->not->toContain('events.mark_payment')
+        ->and(config('verifigate.accounts.role_defaults.guard'))->not->toContain('events.mark_payment');
+});

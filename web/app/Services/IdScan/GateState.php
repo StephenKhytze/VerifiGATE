@@ -4,6 +4,7 @@ namespace App\Services\IdScan;
 
 use App\Enums\Gate\GateStatus;
 use App\Enums\Gate\PersonType;
+use App\Models\Event;
 use App\Models\GateEvent;
 use Illuminate\Support\Facades\Cache;
 use App\Enums\Gate\SmsStatus;
@@ -33,6 +34,7 @@ final class GateState
             ->where('scanned_at', '>=', now()->subMinutes(self::GUARD_PENDING_MINUTES));
 
         $current = $decided ?? (clone $pendingQuery)->oldest('scanned_at')->first();
+        $activeEvent = Event::currentActive();
 
         return [
             'mode' => $decided ? 'result' : ($current ? 'review' : 'idle'),
@@ -42,7 +44,11 @@ final class GateState
             'recent' => GateEvent::with(GatePresenter::with())
                 ->latest('scanned_at')->limit(30)->get()
                 ->map(fn ($e) => $this->presenter->logCard($e))->values()->all(),
-            'attendance' => ['mode' => $this->attendance->current()->value, 'toggle' => $this->attendance->enabled()],
+            'attendance' => [
+                'mode' => $this->attendance->current()->value,
+                'toggle' => $this->attendance->enabled() && $activeEvent === null,
+            ],
+            'event' => $activeEvent ? $this->presenter->eventBanner($activeEvent) : null,
         ];
     }
 
@@ -80,6 +86,14 @@ final class GateState
     public function screen(): array
     {
         $e = $this->screenEvent();
+        $activeEvent = Event::currentActive();
+        $eventMeta = $activeEvent ? [
+            'event' => [
+                'name' => $activeEvent->name,
+                'requires_ticket' => $activeEvent->requires_ticket,
+                'requires_uniform_check' => $activeEvent->requires_uniform_check,
+            ],
+        ] : [];
 
         if ($e) {
             $kind = match (true) {
@@ -95,15 +109,15 @@ final class GateState
                 'screen' => $kind,
                 'given_names' => $kind === 'welcome' ? $person?->first_name : null,
                 'time' => $shown ? ($e->decided_at ?? $e->scanned_at)->format('g:ia') : null,
-            ];
+            ] + $eventMeta;
         }
 
         $signal = Cache::get('gate.signal');
         if ($signal && $signal['state'] === 'card' && now()->timestamp - $signal['at'] <= self::SIGNAL_SECONDS) {
-            return ['screen' => 'scanning', 'given_names' => null, 'time' => null];
+            return ['screen' => 'scanning', 'given_names' => null, 'time' => null] + $eventMeta;
         }
 
-        return ['screen' => 'idle', 'given_names' => null, 'time' => null];
+        return ['screen' => 'idle', 'given_names' => null, 'time' => null] + $eventMeta;
     }
 
     private function screenEvent(): ?GateEvent
