@@ -18,6 +18,11 @@ final class ScanRouter
         $t = config('verifigate.thresholds');
         $flags = $id->flags;
 
+        // A school ID without the school text is never approved by the system
+        if ($id->isWrongId()) {
+            return new Decision(GateStatus::Flagged, $this->unique($flags));
+        }
+
         if ($id->type === PersonType::Unknown) {
             return new Decision(GateStatus::Pending, $flags);
         }

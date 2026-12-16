@@ -42,6 +42,14 @@ return [
         'id_text_min_confidence' => 0.6,    // 0-1, OCR confidence of the line(s) that matched
     ],
 
+    'pickup' => [
+        // Only students in these section levels can be collected by an authorized visitor
+        'eligible_levels' => ['elem', 'junior_high'],
+
+        // Active authorizations allowed per student, including the assigned guardian
+        'max_authorizations' => 3,
+    ],
+
     'notifications' => [
         // mock | semaphore | off   (off = no notification rows are created or sent)
         'driver' => env('NOTIFY_DRIVER', 'mock'),

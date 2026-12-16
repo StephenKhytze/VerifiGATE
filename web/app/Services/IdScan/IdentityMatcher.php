@@ -22,8 +22,11 @@ final class IdentityMatcher
         $t = config('verifigate.thresholds');
 
         if ($ocr->typeHint === 'national_id') {
-            return $this->visitor($ocr, 'National ID');
+            // A National ID that clearly belongs to a student, faculty member or employee is a wrong ID
+            return $this->wrongIdByName($ocr) ?? $this->visitor($ocr, 'National ID');
         }
+
+        $hasSchoolText = SchoolTextDetector::fromConfig()->check($ocr->lines)['found'];
 
         $numbers = $this->parser->numbers($ocr->lines);
         $tries = [
@@ -42,7 +45,12 @@ final class IdentityMatcher
             }
             $numberRead = true;
             if ($model = $find($numbers[$key]['value'])) {
-                return $this->lcPerson($type, $model, $numbers[$key], $ocr);
+                $identity = $this->lcPerson($type, $model, $numbers[$key], $ocr);
+                if (!$hasSchoolText) {
+                    $identity->flags[] = FlagReason::NonSchoolId;   // a school ID must carry the school text
+                }
+
+                return $identity;
             }
         }
 
@@ -51,7 +59,7 @@ final class IdentityMatcher
             return Identity::unknown([FlagReason::NoMatch], ($numbers['student']['conf'] ?? 0) * 100);
         }
 
-        if ($ocr->typeHint === 'lc_card') {
+        if ($ocr->typeHint === 'lc_card' || ($hasSchoolText && $ocr->typeHint === 'unknown')) {
             return $this->byNameOnly($ocr);
         }
 
@@ -176,5 +184,51 @@ final class IdentityMatcher
         }
 
         return $visitor;
+    }
+
+    /**
+     * A National ID whose name clearly belongs to a student, faculty member or employee:
+     * that person used the wrong ID. Uses the name-only thresholds, so two close matches are not guessed.
+     */
+    private function wrongIdByName(OcrResult $ocr): ?Identity
+    {
+        $name = $this->parser->nationalId($ocr->lines);
+        if (!$name) {
+            return null;
+        }
+
+        $t = config('verifigate.thresholds');
+        $needle = $name['given']['value'] . ' ' . $name['last']['value'];
+
+        $scored = collect([
+            [PersonType::Student, Student::where('enrollment_status', 'active')->get()],
+            [PersonType::Faculty, Faculty::where('status', 'active')->get()],
+            [PersonType::Employee, Employee::where('status', 'active')->get()],
+        ])
+            ->flatMap(fn ($group) => $group[1]->map(fn ($p) => [
+                $group[0],
+                $p,
+                Names::ratio($needle, "{$p->first_name} {$p->last_name}"),
+            ]))
+            ->sortByDesc(fn ($x) => $x[2])
+            ->values();
+
+        if ($scored->isEmpty() || $scored[0][2] < $t['name_only_min']) {
+            return null;
+        }
+        if (isset($scored[1]) && ($scored[0][2] - $scored[1][2]) < $t['name_only_margin']) {
+            return null;   // two close matches: let the guard look
+        }
+
+        [$type, $person, $score] = $scored[0];
+
+        return new Identity(
+            type: $type,
+            model: $person,
+            nameScore: $score,
+            ocrConfidence: min($name['last']['conf'], $name['given']['conf']) * 100,
+            idType: 'National ID',
+            flags: [FlagReason::NonSchoolId],
+        );
     }
 }

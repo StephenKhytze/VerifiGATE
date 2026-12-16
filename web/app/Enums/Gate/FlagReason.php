@@ -18,6 +18,8 @@ enum FlagReason: string
     case OcrUnavailable = 'ocr_unavailable';
     case UnreadableAfterRetry = 'unreadable_after_retry';
     case VisitorReview = 'visitor_review';
+    case NonSchoolId = 'non_school_id';
+    case VisitorNoPickupAuthorization = 'visitor_no_pickup_authorization';
     case GuardManualFlag = 'guard_manual_flag';
 
     /** @return list<self> */
@@ -43,6 +45,8 @@ enum FlagReason: string
             self::OcrUnavailable => 'OCR service unavailable',
             self::UnreadableAfterRetry => 'Unreadable after retry',
             self::VisitorReview => 'Visitor: needs guard check',
+            self::NonSchoolId => 'Not a Laguna College ID',
+            self::VisitorNoPickupAuthorization => 'No pickup authorization',
             self::GuardManualFlag => 'Guard-initiated entry',
         };
     }

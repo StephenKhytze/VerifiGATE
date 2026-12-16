@@ -28,4 +28,10 @@ final class Identity
     {
         return new self(PersonType::Unknown, ocrConfidence: $ocrConfidence, flags: $flags);
     }
+
+    /** True when a school ID was expected but its printed school text is missing. */
+    public function isWrongId(): bool
+    {
+        return in_array(FlagReason::NonSchoolId, $this->flags, true);
+    }
 }

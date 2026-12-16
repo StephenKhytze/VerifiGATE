@@ -45,11 +45,10 @@ final class ScanProcessor
 
         $identity = $this->matcher->identify($ocr);
 
-        if ($identity->type === PersonType::Unknown) {
-            if ($attempt < 2) {
-                return ['result' => 'retry'];   // nothing is logged for the first failed read
-            }
-            $identity->flags[] = FlagReason::UnreadableAfterRetry;
+        // A card matched by number but missing the school text may just be a bad read: read once more first.
+        // A National ID (idType is set) cannot gain the text, so it is flagged straight away.
+        if ($identity->isWrongId() && $identity->idType === null && $attempt < 2) {
+            return ['result' => 'retry'];
         }
 
         return $this->finish($identity, $attempt, $started);
@@ -71,11 +70,11 @@ final class ScanProcessor
             }
         }
 
-        $isStudent = $id->type === PersonType::Student;
+        $isStudent = $id->type === PersonType::Student && !$id->isWrongId();   // true = uniform was checked
         [$decision, $uniform] = $this->evaluate($id);
 
         $event = DB::transaction(function () use ($id, $decision, $uniform, $isStudent, $column, $personId, $attempt, $started) {
-            $auto = $decision->status === GateStatus::Approved;
+            $decided = $decision->status !== GateStatus::Pending;   // approved by the system, or a wrong ID flagged by it
 
             $attrs = [
                 'school_year_id' => SchoolYear::where('is_current', true)->firstOrFail()->id,
@@ -86,8 +85,8 @@ final class ScanProcessor
                 'id_type' => $id->idType,
                 'verification_method' => VerificationMethod::OcrAuto,
                 'attendance_status' => $this->attendance->current(),
-                'decided_by' => $auto ? DecidedBy::System : null,
-                'decided_at' => $auto ? now() : null,
+                'decided_by' => $decided ? DecidedBy::System : null,
+                'decided_at' => $decided ? now() : null,
                 'scan_attempts' => $attempt,
                 'ocr_confidence' => $id->ocrConfidence,
                 'match_score' => $id->nameScore,
@@ -121,8 +120,11 @@ final class ScanProcessor
         $isStudent = $id->type === PersonType::Student;
         $student = ($isStudent && $id->model instanceof Student) ? $id->model : null;
 
-        $uniform = $isStudent ? $this->uniform->current($student) : new UniformResult(UniformStatus::Unavailable);
-        $exemptions = $isStudent
+        // A wrong ID is flagged whatever the uniform looks like, so the uniform check is skipped
+        $checkUniform = $isStudent && !$id->isWrongId();
+
+        $uniform = $checkUniform ? $this->uniform->current($student) : new UniformResult(UniformStatus::Unavailable);
+        $exemptions = $checkUniform
             ? Exemption::with('type')->where('student_id', $personId)->whereDate('date', today())->get()
             : collect();
 
