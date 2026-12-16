@@ -5,7 +5,14 @@ import HistoryModal from '@/components/gate/history-modal';
 import LogCardView from '@/components/gate/log-card';
 import SearchPanel from '@/components/gate/search-panel';
 import { usePoll } from '@/hooks/use-poll';
-import { api, ApiError, type GuardCard, type GuardState } from '@/lib/gate-api';
+import {
+    api,
+    ApiError,
+    FLAG_NO_PICKUP,
+    FLAG_NON_SCHOOL_ID,
+    type GuardCard,
+    type GuardState,
+} from '@/lib/gate-api';
 import WebcamBackground from '@/components/gate/webcam-background';
 import AttendanceToggle from '@/components/gate/attendance-toggle';
 
@@ -54,6 +61,12 @@ function Review({
     const [message, setMessage] = useState<string | null>(null);
     const [imageOk, setImageOk] = useState(true);
     const visitor = card.person_type === 'visitor';
+    const wrongIdFlag = card.flags.find((f) => f.code === FLAG_NON_SCHOOL_ID);
+    const noPickupFlag = card.flags.find((f) => f.code === FLAG_NO_PICKUP);
+    // These two have their own alert, so they are left out of the orange list
+    const otherFlags = card.flags.filter(
+        (f) => f.code !== FLAG_NON_SCHOOL_ID && f.code !== FLAG_NO_PICKUP,
+    );
 
     async function decide(decision: 'approve' | 'deny') {
         setBusy(true);
@@ -78,10 +91,10 @@ function Review({
         card.person_type === 'student'
             ? `Student Number: ${card.identifier ?? ''}`
             : card.person_type === 'faculty' || card.person_type === 'employee'
-                ? `ID Number: ${card.identifier ?? ''}`
-                : visitor
-                    ? `ID Type: ${card.id_type ?? 'Unknown'}`
-                    : 'Not identified yet';
+              ? `ID Number: ${card.identifier ?? ''}`
+              : visitor
+                ? `ID Type: ${card.id_type ?? 'Unknown'}`
+                : 'Not identified yet';
 
     return (
         <div className="mt-6 grid grid-cols-2 gap-8">
@@ -108,6 +121,24 @@ function Review({
                     <span>Time: {card.time}</span>
                     <span>Scan attempts: {card.scan_attempts}</span>
                 </div>
+
+                {wrongIdFlag && (
+                    <div
+                        className="mt-4 rounded-xl border-2 p-3"
+                        style={{ borderColor: RED }}
+                    >
+                        <div
+                            className="text-xl font-bold"
+                            style={{ color: RED }}
+                        >
+                            {wrongIdFlag.label}
+                        </div>
+                        <div>
+                            Entry not allowed. Use manual entry with the
+                            registration card to let this person in.
+                        </div>
+                    </div>
+                )}
 
                 {card.uniform && (
                     <div className="mt-3 text-lg">
@@ -136,27 +167,41 @@ function Review({
                     </div>
                 )}
 
-                {card.pickup !== null && (
+                {card.pickup !== null && card.pickup.length > 0 && (
                     <div className="mt-3 text-lg">
                         <b>Visitor is authorized to pick-up:</b>
-                        {card.pickup.length === 0 ? (
-                            <div style={{ color: ORANGE }}>
-                                Not on any pickup list
-                            </div>
-                        ) : (
-                            card.pickup.map((n) => <div key={n}>{n}</div>)
-                        )}
+                        {card.pickup.map((n) => (
+                            <div key={n}>{n}</div>
+                        ))}
                     </div>
                 )}
 
-                {card.flags.length > 0 && (
+                {noPickupFlag && (
+                    <div
+                        className="mt-4 rounded-xl border-2 p-3"
+                        style={{ borderColor: ORANGE }}
+                    >
+                        <div
+                            className="text-xl font-bold"
+                            style={{ color: ORANGE }}
+                        >
+                            {noPickupFlag.label}
+                        </div>
+                        <div>
+                            Not on any pickup list for an elementary or
+                            junior-high student.
+                        </div>
+                    </div>
+                )}
+
+                {otherFlags.length > 0 && (
                     <div
                         className="mt-4 rounded-xl border-2 p-3"
                         style={{ borderColor: ORANGE }}
                     >
                         <div className="font-bold">Needs your attention:</div>
                         <ul className="list-disc pl-5">
-                            {card.flags.map((f) => (
+                            {otherFlags.map((f) => (
                                 <li key={f.code}>{f.label}</li>
                             ))}
                         </ul>

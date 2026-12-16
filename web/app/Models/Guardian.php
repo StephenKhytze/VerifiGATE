@@ -27,4 +27,9 @@ class Guardian extends Model
     {
         return $this->hasMany(PickupAuthorization::class);
     }
+
+    protected function casts(): array
+    {
+        return ['is_active' => 'boolean'];
+    }
 }

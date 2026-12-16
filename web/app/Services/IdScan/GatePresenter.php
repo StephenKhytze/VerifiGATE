@@ -8,6 +8,9 @@ use App\Enums\Gate\PersonType;
 use App\Models\GateEvent;
 use App\Models\Section;
 use App\Enums\Gate\SmsStatus;
+use App\Models\Guardian;
+use App\Services\Pickup\PickupRules;
+use App\Enums\Gate\FlagReason;
 
 /** Turns events into the arrays the screens use. */
 final class GatePresenter
@@ -15,7 +18,7 @@ final class GatePresenter
     /** Relations to eager-load before presenting. */
     public static function with(): array
     {
-        return ['student.section.program', 'faculty', 'employee', 'guardian.students', 'flags', 'exemption.type'];
+        return ['student.section.program', 'faculty', 'employee', 'guardian', 'flags', 'exemption.type'];
     }
 
     public static function sectionLabel(?Section $s): ?string
@@ -31,7 +34,14 @@ final class GatePresenter
     {
         $p = $e->student ?? $e->faculty ?? $e->employee ?? $e->guardian;
 
-        return $p ? $p->displayName() : ($e->visitor_name ?? 'UNIDENTIFIED');
+        if ($p) {
+            return $p->displayName();
+        }
+
+        // An unregistered visitor's name lives only in the cache (see VisitorNameCache)
+        return $e->person_type === PersonType::Visitor
+            ? (VisitorNameCache::get($e->id) ?? $e->visitor_name ?? 'Visitor')
+            : ($e->visitor_name ?? 'UNIDENTIFIED');
     }
 
     public function identifier(GateEvent $e): ?string
@@ -94,12 +104,18 @@ final class GatePresenter
                 'label' => $f->reason->label(),
             ])->values()->all(),
             'sms' => $this->smsLabel($e),
-            // null = not a visitor; [] = visitor not on any pickup list
-            'pickup' => $visitor ? ($e->guardian?->students->map->displayName()->values()->all() ?? []) : null,
+            // null = not a visitor; [] = visitor with no student they may collect today
+            'pickup' => $visitor ? ($e->guardian ? $this->eligibleNames($e->guardian) : []) : null,
             'needs_decision' => $e->status === GateStatus::Pending,
             'can_approve' => $e->person_type !== PersonType::Unknown,
             'image_url' => "/gate/events/{$e->id}/id-image",
         ];
+    }
+
+    /** @return list<string> */
+    private function eligibleNames(Guardian $guardian): array
+    {
+        return (new PickupRules)->eligibleStudents($guardian)->map->displayName()->values()->all();
     }
 
     /** Small card for the side panel. */
@@ -132,6 +148,20 @@ final class GatePresenter
             'label' => $label,
             'tone' => 'red',
             'icon' => $icon,
+            'name' => $this->name($e),
+            'identifier' => $this->identifier($e),
+            'time' => $e->scanned_at->format('g:ia'),
+        ];
+    }
+
+    /** Red alert for the Important panel: a wrong ID the system flagged. Clicking it opens that person's history. */
+    public function wrongIdAlertCard(GateEvent $e): array
+    {
+        return [
+            'id' => $e->id,
+            'label' => FlagReason::NonSchoolId->label(),
+            'tone' => 'red',
+            'icon' => 'x',
             'name' => $this->name($e),
             'identifier' => $this->identifier($e),
             'time' => $e->scanned_at->format('g:ia'),

@@ -59,11 +59,16 @@ final class ScanProcessor
         $column = GateEvent::personColumn($id->type);
         $personId = $id->model?->getKey();
 
-        // Same person already waiting for the guard: don't create a second event
+        // Same person already waiting for the guard, or just flagged by the system as a wrong ID:
+        // don't create a second event
         if ($column && $personId) {
             $duplicate = GateEvent::where($column, $personId)
-                ->where('status', GateStatus::Pending->value)
                 ->where('scanned_at', '>=', now()->subSeconds(config('verifigate.duplicate_window_seconds')))
+                ->where(fn ($q) => $q
+                    ->where('status', GateStatus::Pending->value)
+                    ->orWhere(fn ($w) => $w
+                        ->where('status', GateStatus::Flagged->value)
+                        ->where('decided_by', DecidedBy::System->value)))
                 ->first();
             if ($duplicate) {
                 return ['result' => 'duplicate', 'event_id' => $duplicate->id];
@@ -81,7 +86,6 @@ final class ScanProcessor
                 'direction' => Direction::In,
                 'person_type' => $id->type,
                 'status' => $decision->status,
-                'visitor_name' => ($id->type === PersonType::Visitor && !$personId) ? $id->visitorName : null,
                 'id_type' => $id->idType,
                 'verification_method' => VerificationMethod::OcrAuto,
                 'attendance_status' => $this->attendance->current(),
@@ -107,6 +111,11 @@ final class ScanProcessor
 
             return $event;
         });
+
+        // D4: an unregistered visitor's name is shown to the guard but never saved in the database
+        if ($id->type === PersonType::Visitor && !$personId && $id->visitorName) {
+            VisitorNameCache::put($event->id, $id->visitorName);
+        }
 
         $this->notifier->queueSafely($event);
 

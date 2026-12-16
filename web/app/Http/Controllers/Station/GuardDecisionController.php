@@ -29,6 +29,14 @@ class GuardDecisionController extends Controller
                 'Identify the person first'
             );
 
+            abort_if(
+                $decision === 'approve'
+                    && $e->person_type === PersonType::Visitor
+                    && ! $request->user()->can('visitors.authorize_pickup'),
+                403,
+                'Your account is not allowed to approve visitors.'
+            );
+
             $uniformValues = array_map(fn (FlagReason $r) => $r->value, FlagReason::uniformReasons());
             $uniformFlag = $e->flags()->whereIn('reason', $uniformValues)->exists();
 

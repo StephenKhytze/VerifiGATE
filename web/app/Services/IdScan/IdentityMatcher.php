@@ -10,10 +10,11 @@ use App\Models\Guardian;
 use App\Models\Student;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use App\Services\Pickup\PickupRules;
 
 final class IdentityMatcher
 {
-    public function __construct(private IdTextParser $parser)
+    public function __construct(private IdTextParser $parser, private PickupRules $pickup)
     {
     }
 
@@ -162,7 +163,7 @@ final class IdentityMatcher
 
         $name = $idType === 'National ID' ? $this->parser->nationalId($ocr->lines) : null;
         if (!$name) {
-            return $visitor;   // guard reads the ID image
+            return $this->checkPickup($visitor);   // guard reads the ID image
         }
 
         $mi = isset($name['middle']) ? ' ' . Str::substr($name['middle']['value'], 0, 1) . '.' : '';
@@ -170,7 +171,7 @@ final class IdentityMatcher
         $visitor->ocrConfidence = min($name['last']['conf'], $name['given']['conf']) * 100;
 
         $needle = $name['given']['value'] . ' ' . $name['last']['value'];
-        $hits = Guardian::all()
+        $hits = Guardian::where('is_active', true)->get()
             ->map(fn ($g) => [$g, Names::ratio($needle, "{$g->first_name} {$g->last_name}")])
             ->filter(fn ($x) => $x[1] >= config('verifigate.thresholds.guardian_min'))
             ->sortByDesc(fn ($x) => $x[1])
@@ -181,6 +182,20 @@ final class IdentityMatcher
             $visitor->nameScore = $hits[0][1];
         } elseif ($hits->count() > 1) {
             $visitor->flags[] = FlagReason::AmbiguousMatch;   // never guess between two guardians
+        }
+
+        return $this->checkPickup($visitor);
+    }
+
+    /** A visitor counts as authorized only as a single matched guardian with an eligible student (D3, D6). */
+    private function checkPickup(Identity $visitor): Identity
+    {
+        $eligible = $visitor->model instanceof Guardian
+            ? $this->pickup->eligibleStudents($visitor->model)
+            : collect();
+
+        if ($eligible->isEmpty()) {
+            $visitor->flags[] = FlagReason::VisitorNoPickupAuthorization;
         }
 
         return $visitor;

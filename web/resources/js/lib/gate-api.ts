@@ -1,5 +1,9 @@
 export type Flag = { code: string; label: string };
 
+/** Flag codes the guard screen shows as their own alert (same values as the FlagReason enum). */
+export const FLAG_NON_SCHOOL_ID = 'non_school_id';
+export const FLAG_NO_PICKUP = 'visitor_no_pickup_authorization';
+
 export type GuardCard = {
     id: number;
     status: 'pending' | 'approved' | 'approved_flagged_uniform' | 'flagged';

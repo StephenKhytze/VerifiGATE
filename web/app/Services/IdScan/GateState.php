@@ -8,6 +8,8 @@ use App\Models\GateEvent;
 use Illuminate\Support\Facades\Cache;
 use App\Enums\Gate\SmsStatus;
 use App\Models\SmsNotification;
+use App\Enums\Gate\DecidedBy;
+use App\Enums\Gate\FlagReason;
 
 final class GateState
 {
@@ -46,17 +48,21 @@ final class GateState
         ];
     }
 
-    /** SMS alerts for today only. Skipped rows are a label on the guard card, never an alert. */
+    /**
+     * Alerts for today only: SMS problems, and wrong IDs the system flagged.
+     * Skipped SMS rows are a label on the guard card, never an alert.
+     */
     private function important(): array
     {
         $cfg = config('verifigate.notifications');
 
-        // app.timezone is UTC, so "today" is Manila midnight converted back to UTC
+        // "Today" starts at midnight school time, converted to the app time zone
         $todayStart = now($cfg['timezone'])->startOfDay()->setTimezone(config('app.timezone'));
         $unsentBefore = now()->subMinutes($cfg['unsent_after_minutes']);
         $unconfirmedBefore = now()->subMinutes($cfg['unconfirmed_after_minutes']);
+        $limit = (int) $cfg['important_limit'];
 
-        return SmsNotification::with('gateEvent.student')
+        $sms = SmsNotification::with('gateEvent.student')
             ->where('created_at', '>=', $todayStart)
             ->where(function ($q) use ($unsentBefore, $unconfirmedBefore) {
                 $q->where('status', SmsStatus::Failed->value)
@@ -68,10 +74,28 @@ final class GateState
             ->orderByDesc('id')
             ->get()
             ->unique('gate_event_id')
-            ->take((int) $cfg['important_limit'])
-            ->map(fn (SmsNotification $n) => $n->status === SmsStatus::Sent
-                ? $this->presenter->smsAlertCard($n->gateEvent, 'SMS Unconfirmed', 'clock')
-                : $this->presenter->smsAlertCard($n->gateEvent, 'SMS Unsent', 'x'))
+            ->take($limit)
+            ->map(fn (SmsNotification $n) => [
+                $n->created_at,
+                $n->status === SmsStatus::Sent
+                    ? $this->presenter->smsAlertCard($n->gateEvent, 'SMS Unconfirmed', 'clock')
+                    : $this->presenter->smsAlertCard($n->gateEvent, 'SMS Unsent', 'x'),
+            ]);
+
+        $wrongIds = GateEvent::with(['student', 'faculty', 'employee'])
+            ->where('status', GateStatus::Flagged->value)
+            ->where('decided_by', DecidedBy::System->value)
+            ->where('scanned_at', '>=', $todayStart)
+            ->whereHas('flags', fn ($q) => $q->where('reason', FlagReason::NonSchoolId->value))
+            ->latest('scanned_at')
+            ->limit($limit)
+            ->get()
+            ->map(fn (GateEvent $e) => [$e->scanned_at, $this->presenter->wrongIdAlertCard($e)]);
+
+        return $sms->concat($wrongIds)
+            ->sortByDesc(fn (array $x) => $x[0]->getTimestamp())
+            ->take($limit)
+            ->map(fn (array $x) => $x[1])
             ->values()
             ->all();
     }

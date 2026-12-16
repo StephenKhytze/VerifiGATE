@@ -50,6 +50,12 @@ return [
         'max_authorizations' => 3,
     ],
 
+    'visitors' => [
+        // The name read from an unregistered visitor's ID is kept only in this cache, never in the database
+        'name_cache_store' => env('VISITOR_NAME_CACHE_STORE', 'file'),
+        'name_ttl_minutes' => 10,
+    ],
+
     'notifications' => [
         // mock | semaphore | off   (off = no notification rows are created or sent)
         'driver' => env('NOTIFY_DRIVER', 'mock'),

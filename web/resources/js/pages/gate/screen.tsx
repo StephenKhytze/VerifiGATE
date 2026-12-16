@@ -2,7 +2,7 @@ import { Head } from '@inertiajs/react';
 import { Check, Contact, X } from 'lucide-react';
 import { usePoll } from '@/hooks/use-poll';
 import type { ScreenState } from '@/lib/gate-api';
-import React, {memo, useState, useEffect} from 'react';
+import React from 'react';
 import WebcamBackground from '@/components/gate/webcam-background';
 
 const GREEN = '#2B8132';
@@ -22,27 +22,31 @@ const gate_token = import.meta.env.VITE_GATE_TOKEN;
 // debugging reset frame button
 const resetFrameHandler = async () => {
     try {
-        await fetch(`http://localhost:8002/reset_frame?token=${gate_token}`)
-        console.log("Frame reset")
+        await fetch(`http://localhost:8002/reset_frame?token=${gate_token}`);
+        console.log('Frame reset');
     } catch (error) {
-        console.error("Error resetting frame:", error)
+        console.error('Error resetting frame:', error);
     }
-}
+};
 
 // debugging scan id button
 const scanIDHandler = async () => {
-    const token = import.meta.env.VITE_GATE_TOKEN;
 
     try {
-        await fetch(`http://localhost:8002/id_scanned?token=${gate_token}`)
-        console.log("Scanned ID")
+        await fetch(`http://localhost:8002/id_scanned?token=${gate_token}`);
+        console.log('Scanned ID');
     } catch (error) {
-        console.error("Error scanning ID:", error)
+        console.error('Error scanning ID:', error);
     }
-}
+};
 
-function Badge({ color, children }: { color: string; children: React.ReactNode }) {
-
+function Badge({
+    color,
+    children,
+}: {
+    color: string;
+    children: React.ReactNode;
+}) {
     return (
         <div
             className="flex h-[16vw] w-[16vw] items-center justify-center rounded-full"
@@ -67,8 +71,10 @@ export default function GateScreen() {
             <Head title="VerifiGATE" />
             {/* uniform camera */}
             <WebcamBackground />
-            
-            <div className={`absolute inset-0 transition-colors duration-300 ${TINT[s.screen]}`} />
+
+            <div
+                className={`absolute inset-0 transition-colors duration-300 ${TINT[s.screen]}`}
+            />
             {s.screen === 'scanning' && (
                 <div className="absolute inset-x-0 bottom-0 h-1/4 bg-gradient-to-t from-[#2B8132] to-transparent" />
             )}
@@ -157,14 +163,11 @@ export default function GateScreen() {
                 {/* debugging reset frame */}
                 <button
                     onClick={resetFrameHandler}
-                    className='bg-white text-black'
+                    className="bg-white text-black"
                 >
                     Reset Frame
                 </button>
-                <button
-                    onClick={scanIDHandler}
-                    className='bg-white text-black'
-                >
+                <button onClick={scanIDHandler} className="bg-white text-black">
                     Scan ID Demo
                 </button>
             </main>
@@ -177,7 +180,6 @@ export default function GateScreen() {
                     </>
                 )}
             </footer>
-
         </div>
     );
 }

@@ -19,6 +19,11 @@ final class PickupRules
      */
     public function eligibleStudents(Guardian $guardian): Collection
     {
+        // A deactivated guardian can no longer collect anyone
+        if ($guardian->is_active === false) {
+            return new Collection();
+        }
+
         return Student::query()
             ->whereIn('id', PickupAuthorization::query()
                 ->where('guardian_id', $guardian->getKey())
