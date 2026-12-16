@@ -87,3 +87,54 @@ export type EventsPageProps = {
     exemptionTypes: ExemptionTypeOption[];
     departments: DepartmentOption[];
 };
+
+export type AttendanceRow = {
+    id: string;
+    name: string;
+    student_number: string;
+    department: string;
+    entry_time: string;
+    exit_time: string | null;
+};
+
+export type AttendanceArchiveItem = {
+    id: number;
+    name: string;
+    event_type_label: string;
+    event_date: string;
+    event_date_label: string;
+    start_time: string | null;
+    end_time: string | null;
+    is_cancelled: boolean;
+    total_attendees: number;
+    departments: Array<{
+        department: string;
+        attendees: number;
+    }>;
+    attendees: AttendanceRow[];
+};
+
+export type EventAttendancePageProps = {
+    mode: 'ongoing' | 'archive';
+    filters: {
+        search: string;
+        sort_by:
+            | 'name'
+            | 'student_number'
+            | 'department'
+            | 'entry_time'
+            | 'exit_time';
+        sort_dir: 'asc' | 'desc';
+    };
+    ongoingEvent: {
+        id: number;
+        name: string;
+        event_type_label: string;
+        event_date_label: string;
+        start_time: string | null;
+        end_time: string | null;
+        total_attendees: number;
+    } | null;
+    attendees: AttendanceRow[];
+    archive: AttendanceArchiveItem[];
+};

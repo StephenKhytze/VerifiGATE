@@ -41,6 +41,7 @@ export const NAV: Record<Viewer['role'], ReportsNavGroup[]> = {
                 {
                     title: 'Event Attendance',
                     icon: Users,
+                    href: '/events/attendance',
                     permission: 'events.view',
                 },
             ],
