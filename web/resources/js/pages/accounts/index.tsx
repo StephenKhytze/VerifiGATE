@@ -31,6 +31,11 @@ type Props = {
     options: AccountsOptions;
 };
 
+/**
+ * Account Management & RBAC page (/accounts, ReportsLayout).
+ * Backend: AccountController / AccountPermissionController; manages users, role defaults,
+ * and per-user permission overrides (e.g., granting events.mark_payment to staff).
+ */
 export default function AccountsIndex({ accounts, filters, options }: Props) {
     const can = useCan();
     const { auth } = usePage<{ auth: Auth }>().props;

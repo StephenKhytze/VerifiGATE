@@ -39,6 +39,11 @@ type LogsPageProps = {
     };
 };
 
+/**
+ * School Logs page (/logs, ReportsLayout).
+ * Backend: SchoolLogsController@index; filterable by daily/weekly/monthly window, person type,
+ * attendance status tab, search, and sortable columns.
+ */
 export default function SchoolLogsPage({
     filters,
     stats,

@@ -19,6 +19,11 @@ type Props = {
     testControls: boolean;
 };
 
+/**
+ * Admin Dashboard (/dashboard/admin, ReportsLayout).
+ * Backend: DashboardController@admin -> DashboardReports::admin().
+ * Polls live occupancy every 30 s and renders EventStatusCard + UniformExceptionsCard.
+ */
 export default function AdminDashboard({
     dashboard,
     occupancy,

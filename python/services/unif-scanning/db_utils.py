@@ -1,3 +1,9 @@
+"""
+MySQL attire & exemption lookup helper for the Uniform Checker (:8002).
+Reads per-student exemptions (exemptions table) plus active event-wide exemptions
+(events + event_exemption_types) using the same Asia/Manila window rule as web/app/Models/Event.php.
+"""
+
 import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path

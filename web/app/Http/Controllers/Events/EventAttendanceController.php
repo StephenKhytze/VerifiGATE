@@ -11,8 +11,13 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
+/**
+ * Faculty Event Attendance view & CSV export (/events/attendance).
+ * Delegates queries to EventAttendanceService; intentionally shows all participants (no class scoping).
+ */
 class EventAttendanceController extends Controller
 {
+    /** Render live attendees for the active event, or expandable archived events when idle. */
     public function index(Request $request, EventAttendanceService $service, ViewerPresenter $viewer): Response
     {
         $user = $request->user();

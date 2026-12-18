@@ -25,6 +25,10 @@ type Props = {
     onClose: () => void;
 };
 
+/**
+ * Searchable, paginated student payment status modal (/events/{event}/payments).
+ * Supports individual and bulk paid/unpaid marking (events.mark_payment) with actor/timestamp audit.
+ */
 export default function EventPaymentsModal({
     event,
     canMarkPayment,

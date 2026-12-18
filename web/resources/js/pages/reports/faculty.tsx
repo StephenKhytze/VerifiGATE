@@ -15,6 +15,10 @@ type Props = {
     testControls: boolean;
 };
 
+/**
+ * Faculty Dashboard (/dashboard/faculty, ReportsLayout).
+ * Backend: DashboardController@faculty -> DashboardReports::faculty().
+ */
 export default function FacultyDashboard({ dashboard, testControls }: Props) {
     const { period, cards, chart, records } = dashboard;
     const { loading, failed, visit } = useReportVisit('/dashboard/faculty', {

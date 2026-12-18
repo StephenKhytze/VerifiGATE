@@ -17,6 +17,11 @@ use App\Models\Student;
 use Illuminate\Support\Facades\DB;
 use App\Services\Notifications\EntryNotifier;
 
+/**
+ * End-to-end gate scan orchestrator called by StationScanController and GuardActionsController:
+ * reads OCR -> matches person -> loads uniform/exemptions/active Event -> routes via pure ScanRouter ->
+ * writes GateEvent + flags -> queues EntryNotifier SMS.
+ */
 final class ScanProcessor
 {
     public function __construct(

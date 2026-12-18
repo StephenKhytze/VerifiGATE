@@ -47,6 +47,11 @@ type Props = {
     onOpenPayments: (event: EventItem) => void;
 };
 
+/**
+ * Create / Edit modal for events (/events).
+ * Handles live overlap warnings (/events/overlaps), active-event edit notices, all-attendee
+ * exemptions, private approval letter upload/view/replace, and scan-protected delete vs cancel/archive.
+ */
 export default function EventDetailsModal({
     mode,
     exemptionTypes,

@@ -7,8 +7,9 @@ use App\Http\Controllers\Station\IdImageController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-// Mounted under /gate with web + auth middleware. Everything needs gate.guard_screen;
-// manual entry and identify also need gate.manual_entry.
+// Mounted under /gate with web + auth middleware (see bootstrap/app.php).
+// Frontend pages: resources/js/pages/gate/guard.tsx & screen.tsx.
+// Everything needs gate.guard_screen; manual entry and identify also need gate.manual_entry.
 Route::middleware('can:gate.guard_screen')->group(function () {
     Route::get('guard', fn () => Inertia::render('gate/guard'))->name('gate.guard');
     Route::get('screen', fn () => Inertia::render('gate/screen'))->name('gate.screen');

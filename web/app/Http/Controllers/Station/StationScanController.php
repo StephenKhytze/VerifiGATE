@@ -7,6 +7,10 @@ use App\Services\IdScan\ScanProcessor;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
+/**
+ * Receives cropped ID JPEGs from python/services/id-capture/capture.py (/api/station/scans)
+ * and runs them through ScanProcessor.
+ */
 class StationScanController extends Controller
 {
     public function __invoke(Request $request, ScanProcessor $processor): JsonResponse

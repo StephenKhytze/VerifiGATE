@@ -10,6 +10,10 @@ type Props = {
     onOpenPayments: (event: ArchivedEventItem) => void;
 };
 
+/**
+ * Expandable past/cancelled events archive showing distinct attendee headcounts per academic
+ * department alongside quick links to event details and (when permitted) payment lists.
+ */
 export default function EventArchiveSection({
     archive,
     canMarkPayment,

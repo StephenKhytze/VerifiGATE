@@ -13,6 +13,8 @@ const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
+        // Maps each Inertia page path (resources/js/pages/<name>.tsx) to its persistent shell layout.
+        // Pages inside ReportsLayout share the left sidebar (see components/reports/nav.ts).
         switch (true) {
             case name === 'welcome':
                 return null;

@@ -13,6 +13,11 @@ use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * School Logs page (/logs, frontend: resources/js/pages/school-logs/index.tsx).
+ * Aggregates daily/weekly/monthly gate_events per person, resolves present/absent/late
+ * from stored attendance_status or class schedules, and marks event entries present without lateness.
+ */
 class SchoolLogsController extends Controller
 {
   public function index(Request $request, ViewerPresenter $viewer): Response

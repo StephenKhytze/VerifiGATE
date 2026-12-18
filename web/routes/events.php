@@ -6,6 +6,7 @@ use App\Http\Controllers\Events\EventPaymentController;
 use Illuminate\Support\Facades\Route;
 
 // Mounted under /events with web + auth middleware (see bootstrap/app.php).
+// Frontend pages: resources/js/pages/events/index.tsx & attendance.tsx.
 // Viewing /events requires events.manage or events.mark_payment (checked in controller).
 Route::get('/', [EventManagementController::class, 'index'])
     ->name('events.index');

@@ -20,6 +20,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Core Event Management business logic: calendar/archive payloads, overlap precedence,
+ * private letter storage, scan-protected deletion/cancellation, payment lists, and /events/feed.
+ */
 final class EventManagementService
 {
     public const LETTER_DISK = 'local';

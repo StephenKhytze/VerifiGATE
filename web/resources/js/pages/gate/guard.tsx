@@ -258,6 +258,11 @@ function Review({
     );
 }
 
+/**
+ * Guard Monitor (/gate/guard, permission: gate.guard_screen).
+ * Polls /gate/state every 500 ms (GateState::guard) to display pending/recent scans,
+ * Event Mode banner + unpaid/uniform flags, manual entry/identify, and approve/deny actions.
+ */
 export default function GateGuard() {
     const { data, error } = usePoll<GuardState>('/gate/state', 500);
     const [historyFor, setHistoryFor] = useState<number | null>(null);

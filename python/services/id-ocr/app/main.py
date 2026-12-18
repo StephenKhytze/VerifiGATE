@@ -1,3 +1,9 @@
+"""
+VerifiGATE ID OCR Service (FastAPI on :8001).
+Called exclusively by Laravel's OcrClient (POST /ocr with X-OCR-Token) to run PaddleOCR
+on a single cropped ID JPEG in memory and return text lines, confidences, and card type_hint.
+"""
+
 import logging
 import os
 import re

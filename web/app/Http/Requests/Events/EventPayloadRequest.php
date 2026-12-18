@@ -8,6 +8,11 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
+/**
+ * Shared validation rules for creating/updating an event:
+ * normalizes booleans/selects from multipart forms, validates private letters (pdf/jpg/png, <=5MB),
+ * and enforces same-day end_time > start_time when both bounds are provided.
+ */
 abstract class EventPayloadRequest extends FormRequest
 {
     public function authorize(): bool

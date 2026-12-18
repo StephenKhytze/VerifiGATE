@@ -13,6 +13,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Date;
 
+/**
+ * Scheduled school or department event (major ticketed or department activity).
+ * Window evaluation uses Asia/Manila via SchoolClock; see scopeActive() and db_utils.py.
+ */
 class Event extends Model
 {
     protected $guarded = [];

@@ -53,6 +53,11 @@ function Badge({ color, children }: { color: string; children: React.ReactNode }
     );
 }
 
+/**
+ * Student-facing vertical gate monitor (/gate/screen, permission: gate.guard_screen).
+ * Polls /gate/screen-state every 500 ms (GateState::screen) over the Uniform Checker stream;
+ * shows only generic welcome/scanning/flagged messages and never exposes flag reasons.
+ */
 export default function GateScreen() {
     const { data } = usePoll<ScreenState>('/gate/screen-state', 500);
     const s: ScreenState = data ?? {

@@ -1,3 +1,10 @@
+"""
+VerifiGATE ID Capture Worker (:8003).
+Watches the desk camera for a steady, sharp ID card, sends /api/station/signal ("card"/"clear")
+and cropped JPEG bytes to Laravel (/api/station/scans -> StationScanController), and holds
+temporary in-memory crops for /gate/events/{id}/id-image (IdImageController).
+"""
+
 import argparse
 import hmac
 import os

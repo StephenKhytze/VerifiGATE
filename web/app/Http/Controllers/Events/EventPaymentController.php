@@ -9,8 +9,13 @@ use App\Services\Events\EventManagementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
+/**
+ * Ticket payment status tracking for an event (/events/{event}/payments).
+ * Protected by events.mark_payment; missing event_payments rows are treated as unpaid.
+ */
 class EventPaymentController extends Controller
 {
+    /** Return searchable, paginated students with their payment status for this event. */
     public function index(Request $request, Event $event, EventManagementService $service): JsonResponse
     {
         $search = trim((string) $request->query('search', ''));
@@ -22,6 +27,7 @@ class EventPaymentController extends Controller
         return response()->json($service->paymentsPage($event, $search, $status, $perPage));
     }
 
+    /** Record paid/unpaid status for one or many students, then return the refreshed page. */
     public function update(MarkEventPaymentsRequest $request, Event $event, EventManagementService $service): JsonResponse
     {
         $data = $request->validated();

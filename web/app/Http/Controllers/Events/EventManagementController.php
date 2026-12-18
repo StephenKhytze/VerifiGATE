@@ -17,6 +17,10 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
+/**
+ * Admin Event Management controller (/events).
+ * Business logic lives in EventManagementService; routes are defined in web/routes/events.php.
+ */
 class EventManagementController extends Controller
 {
     public function index(Request $request, EventManagementService $service, ViewerPresenter $viewer): Response
@@ -39,6 +43,7 @@ class EventManagementController extends Controller
         return response()->json(['events' => $service->feed()]);
     }
 
+    /** Detect schedule overlaps in real time and explain which event wins at the gate. */
     public function overlaps(Request $request, EventManagementService $service): JsonResponse
     {
         $data = $request->validate([
@@ -78,6 +83,7 @@ class EventManagementController extends Controller
         return back();
     }
 
+    /** Cancel and archive an event without deleting existing gate_events history. */
     public function cancel(Event $event, EventManagementService $service): RedirectResponse
     {
         $service->cancel($event);
@@ -92,6 +98,7 @@ class EventManagementController extends Controller
         return back();
     }
 
+    /** Stream an event's private approval letter from storage/app/private (never public disk). */
     public function letter(Event $event): StreamedResponse
     {
         abort_if(

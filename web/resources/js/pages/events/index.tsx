@@ -25,6 +25,12 @@ function formatIso(year: number, monthIndex: number, day: number): string {
     return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
+/**
+ * Admin Event Management page (/events, ReportsLayout).
+ * Backend: EventManagementController@index -> EventManagementService::pagePayload().
+ * Includes Upcoming Major Events shortcuts, double-click calendar, EventDetailsModal,
+ * EventPaymentsModal (events.mark_payment), and expandable Attendance Archive.
+ */
 export default function EventsIndex({
     today,
     events,

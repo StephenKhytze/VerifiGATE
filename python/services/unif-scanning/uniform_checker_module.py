@@ -1,3 +1,9 @@
+"""
+VerifiGATE Uniform Checker Service (FastAPI on :8002).
+Streams MJPEG video with MediaPipe Pose auto-freeze (/video_feed) to /gate/screen and /gate/guard,
+and evaluates CLIP attire compliance on /id_scanned (called by Laravel's PythonUniformProvider).
+"""
+
 import os
 from pathlib import Path
 from typing import Optional

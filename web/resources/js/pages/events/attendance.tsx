@@ -19,6 +19,12 @@ type SortCol =
     | 'entry_time'
     | 'exit_time';
 
+/**
+ * Faculty Event Attendance page (/events/attendance, ReportsLayout, permission: events.view).
+ * Backend: EventAttendanceController -> EventAttendanceService::pagePayload().
+ * Switches automatically between the live attendee table (ongoing event) and expandable
+ * archived events (idle), exposing only name, identifier, department/program, and times.
+ */
 export default function EventAttendancePage({
     mode,
     filters,

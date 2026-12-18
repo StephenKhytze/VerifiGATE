@@ -5,6 +5,10 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * Per-student payment record for a ticketed event. Defaults is_paid to false
+ * so unrecorded students never gain automatic ticketed entry.
+ */
 class EventPayment extends Model
 {
     protected $guarded = [];
