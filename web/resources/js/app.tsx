@@ -8,10 +8,12 @@ import SettingsLayout from '@/layouts/settings/layout';
 import ReportsLayout from '@/layouts/reports-layout';
 import LoginLayout from '@/layouts/auth/login-layout';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+// const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 void createInertiaApp({
-    title: (title) => (title ? `${title} - ${appName}` : appName),
+    // title: (title) => (title ? `${title} - ${appName}` : appName),
+    // force changed title to "VerifiGATE", feel free to clean this up
+    title: (title) => `${title} - VerifiGATE`,
     layout: (name) => {
         switch (true) {
             case name === 'welcome':
@@ -29,6 +31,8 @@ void createInertiaApp({
             case name.startsWith('accounts/'):
                 return ReportsLayout;
             case name.startsWith('school-logs/'):
+                return ReportsLayout;
+            case name.startsWith('record-list/'):
                 return ReportsLayout;
             case name.startsWith('events/'):
                 return ReportsLayout;

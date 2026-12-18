@@ -45,7 +45,7 @@ class SchoolLogsController extends Controller
     $search = trim((string) $request->query('search', ''));
     $sortBy = in_array($request->query('sort_by'), ['name', 'code', 'group', 'entered', 'exited'], true)
       ? $request->query('sort_by')
-      : 'name';
+      : 'entered';
     $sortDir = $request->query('sort_dir') === 'desc' ? 'desc' : 'asc';
 
     $dateParam = $request->query('date');
@@ -448,7 +448,7 @@ class SchoolLogsController extends Controller
             $programCode = $sec->program_id ? trim((string) ($programsById[$sec->program_id] ?? '')) : '';
 
             if (strtolower((string) $sec->level) === 'college' && $programCode !== '') {
-              $group = "{$levelLabel} - {$programCode}{$sectionName}";
+              $group = "{$levelLabel} - {$programCode} {$sectionName}";
             } else {
               $group = $sectionName !== '' ? "{$levelLabel} - {$sectionName}" : $levelLabel;
             }

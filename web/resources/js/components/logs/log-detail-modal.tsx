@@ -65,12 +65,12 @@ export default function LogDetailModal({
         >
             <div
                 onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl border-3"
+                className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-xl border-3"
                 style={{ borderColor: bannerColor }}
             >
                 {/* header */}
                 <div className="flex items-center justify-between">
-                    <h3 className="text-xl font-bold text-neutral-900">
+                    <h3 className="text-2xl font-bold text-neutral-900">
                         {detail.modal_title}
                     </h3>
                     <button
@@ -84,24 +84,24 @@ export default function LogDetailModal({
                 </div>
 
                 {/* person details */}
-                <div className="mt-4">
-                    <div className="text-lg font-bold text-neutral-900 uppercase">
+                <div className="mt-6">
+                    <div className="text-xl font-bold text-neutral-900 uppercase">
                         {name}
                     </div>
-                    <div className="mt-0.5 text-sm font-semibold text-neutral-800">
+                    <div className="mt-0.5 text-lg font-semibold text-neutral-800">
                         {detail.code_label}: {code}
                     </div>
-                    <div className="text-sm text-neutral-700">{group}</div>
+                    <div className="text-lg text-neutral-700">{group}</div>
                 </div>
 
                 {/* time + scan attempts */}
-                <div className="mt-5 flex items-center justify-between border-b border-neutral-200 pb-4 text-sm text-neutral-800">
+                <div className="mt-5 flex items-center justify-between border-b border-neutral-200 pb-4 text-lg text-neutral-800">
                     <span>Time: {detail.time_label}</span>
                     <span>Scan attempts: {detail.scan_attempts}</span>
                 </div>
 
                 {/* unif confidence, exemption, sms status */}
-                <div className="mt-4 space-y-1.5 border-b border-neutral-200 pb-4 text-sm text-neutral-800">
+                <div className="mt-4 space-y-1.5 border-b border-neutral-200 pb-4 text-lg text-neutral-800">
                     <div className="flex items-center gap-2">
                         <span
                             aria-hidden="true"
@@ -147,12 +147,12 @@ export default function LogDetailModal({
                 {/* approval/flagged */}
                 <div className="mt-5 text-center">
                     <div
-                        className="text-xl font-extrabold tracking-wide uppercase"
+                        className="text-2xl font-extrabold tracking-wide uppercase"
                         style={{ color: bannerColor }}
                     >
                         {detail.is_flagged ? "ENTRY FLAGGED" : "ENTRY APPROVED"}
                     </div>
-                    <div className="mt-1 text-sm text-neutral-800">
+                    <div className="mt-1 text-lg text-neutral-800">
                         {detail.is_flagged ? "Flagged by: " : "Approved by: "}
                         <span className="font-semibold">
                             {detail.decided_by_label}

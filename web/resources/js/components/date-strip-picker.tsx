@@ -113,9 +113,13 @@ export default function DateStripPicker({
     );
 
     const containerRef = useRef<HTMLDivElement>(null);
+    const lastSelectedByUserRef = useRef<string>(value);
 
     // re-align strip edge on switch
     useEffect(() => {
+        if (lastSelectedByUserRef.current === value) {
+            return;
+        }
         if (period === "daily" || period === "weekly") {
             setAnchorDate(startofMondayWeek(selectedDate));
         } else {
@@ -125,7 +129,7 @@ export default function DateStripPicker({
                 new Date(selectedDate.getFullYear(), halfStartMonth, 1),
             );
         }
-    }, [period, pageCount]);
+    }, [value, selectedDate, period, pageCount]);
 
     useEffect(() => {
         if (calendarOpen) {
@@ -219,7 +223,6 @@ export default function DateStripPicker({
         todayIso,
         todayMonthKey,
         value,
-        selectDate,
     ]);
 
     // build days of calendar
@@ -264,6 +267,7 @@ export default function DateStripPicker({
 
     function selectDate(iso: string, fromCalendar = false) {
         if (iso > todayIso) return;
+        lastSelectedByUserRef.current = iso;
         onChange(iso);
 
         if (fromCalendar) {

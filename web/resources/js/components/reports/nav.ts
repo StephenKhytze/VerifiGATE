@@ -36,6 +36,7 @@ export const NAV: Record<Viewer['role'], ReportsNavGroup[]> = {
                 {
                     title: 'Record List',
                     icon: List,
+                    href: '/records',
                     permission: 'student_records.view',
                 },
                 {
@@ -65,6 +66,7 @@ export const NAV: Record<Viewer['role'], ReportsNavGroup[]> = {
                 {
                     title: 'Record List',
                     icon: List,
+                    href: '/records',
                     permission: 'student_records.view',
                 },
             ],

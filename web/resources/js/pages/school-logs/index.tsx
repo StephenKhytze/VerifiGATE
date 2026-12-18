@@ -7,7 +7,7 @@ import PersonTypeSegmented, {
 import LogsTableSection, {
     type LogRow,
     type StatusTabKey,
-} from "@/components/logs-table-section";
+} from "@/components/logs/logs-table-section";
 
 const GREEN = "#2B8132";
 const RED = "#C52F37";
