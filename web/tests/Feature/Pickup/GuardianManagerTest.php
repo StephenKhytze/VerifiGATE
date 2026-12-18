@@ -79,6 +79,6 @@ it('does not let audit entries be changed or deleted', function () {
     guardianManagerCreate($admin);
     $log = VisitorAuditLog::firstOrFail();
 
-    expect(fn () => $log->update(['action' => 'guardian_edited']))->toThrow(LogicException::class)
+    expect(fn () => $log->update(['action' => 'guardian_updated']))->toThrow(LogicException::class)
         ->and(fn () => $log->delete())->toThrow(LogicException::class);
 });

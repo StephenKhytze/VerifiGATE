@@ -4,6 +4,7 @@ import {
     List,
     Presentation,
     User,
+    UserCheck,
     Users,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -75,6 +76,12 @@ export const NAV: Record<Viewer['role'], ReportsNavGroup[]> = {
                     title: 'Student',
                     icon: Contact,
                     permission: 'student_records.view',
+                },
+                {
+                    title: 'Visitors',
+                    icon: UserCheck,
+                    href: '/visitors',
+                    permission: 'visitors.view',
                 },
                 {
                     title: 'Accounts',

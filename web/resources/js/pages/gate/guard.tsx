@@ -1,6 +1,7 @@
-import { Head } from '@inertiajs/react';
-import { Check, Search, X } from 'lucide-react';
+import { Head, Link } from '@inertiajs/react';
+import { Check, Search, UserCheck, X } from 'lucide-react';
 import { useState } from 'react';
+import { useCan } from '@/hooks/use-can';
 import HistoryModal from '@/components/gate/history-modal';
 import LogCardView from '@/components/gate/log-card';
 import SearchPanel from '@/components/gate/search-panel';
@@ -304,6 +305,7 @@ function Review({
 }
 
 export default function GateGuard() {
+    const can = useCan();
     const { data, error } = usePoll<GuardState>('/gate/state', 500);
     const [historyFor, setHistoryFor] = useState<number | null>(null);
     const [searching, setSearching] = useState(false);
@@ -324,6 +326,17 @@ export default function GateGuard() {
                         {data?.attendance.toggle && (
                             <AttendanceToggle attendance={data.attendance} />
                         )}
+
+                        {can('visitors.view') && (
+                            <Link
+                                href="/visitors"
+                                className="flex items-center gap-2 rounded-xl border-2 px-4 py-2 text-lg"
+                            >
+                                <UserCheck className="h-5 w-5" />
+                                Visitors
+                            </Link>
+                        )}
+
                         <button
                             type="button"
                             onClick={() => setSearching(true)}

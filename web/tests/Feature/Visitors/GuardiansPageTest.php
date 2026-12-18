@@ -8,12 +8,6 @@ use Database\Seeders\GateDemoSeeder;
 use Illuminate\Database\Eloquent\Model;
 use Inertia\Testing\AssertableInertia as Assert;
 
-beforeEach(function () {
-    config(['inertia.testing.ensure_pages_exist' => false]);   // the page file arrives with stage 7b
-    $this->withoutVite();
-    $this->seed(GateDemoSeeder::class);
-});
-
 function guardianPageElena(): Guardian
 {
     return Guardian::where('first_name', 'ELENA')->firstOrFail();

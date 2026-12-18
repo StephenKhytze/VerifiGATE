@@ -31,7 +31,6 @@ const resetFrameHandler = async () => {
 
 // debugging scan id button
 const scanIDHandler = async () => {
-
     try {
         await fetch(`http://localhost:8002/id_scanned?token=${gate_token}`);
         console.log('Scanned ID');
