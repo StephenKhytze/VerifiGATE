@@ -26,6 +26,8 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->group(base_path('routes/reports.php'));
             Route::middleware(['web', 'auth'])->prefix('accounts')
                 ->group(base_path('routes/accounts.php'));
+            Route::middleware(['web', 'auth'])->prefix('visitors')
+                ->group(base_path('routes/visitors.php'));
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
