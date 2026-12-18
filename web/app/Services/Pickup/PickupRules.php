@@ -7,6 +7,7 @@ use App\Models\PickupAuthorization;
 use App\Models\SchoolYear;
 use App\Models\Student;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Builder;
 
 /** Who a guardian may collect, and how many people may collect one student. */
 final class PickupRules
@@ -17,6 +18,22 @@ final class PickupRules
      *
      * @return Collection<int, Student>
      */
+    
+    /** Students a visitor could collect today: enrolled, in the current school year and in an eligible level. */
+    public function collectibleStudents(): Builder
+    {
+        return Student::query()
+            ->where('enrollment_status', 'active')
+            ->whereHas('section', fn ($section) => $section
+                ->whereIn('level', (array) config('verifigate.pickup.eligible_levels'))
+                ->whereIn('school_year_id', SchoolYear::query()->where('is_current', true)->select('id')));
+    }
+
+    /**
+     * Students this guardian may collect: an active authorization, and a student who can be collected today.
+     *
+     * @return Collection<int, Student>
+     */
     public function eligibleStudents(Guardian $guardian): Collection
     {
         // A deactivated guardian can no longer collect anyone
@@ -24,15 +41,11 @@ final class PickupRules
             return new Collection();
         }
 
-        return Student::query()
+        return $this->collectibleStudents()
             ->whereIn('id', PickupAuthorization::query()
                 ->where('guardian_id', $guardian->getKey())
                 ->where('is_active', true)
                 ->select('student_id'))
-            ->where('enrollment_status', 'active')
-            ->whereHas('section', fn ($section) => $section
-                ->whereIn('level', (array) config('verifigate.pickup.eligible_levels'))
-                ->whereIn('school_year_id', SchoolYear::query()->where('is_current', true)->select('id')))
             ->with('section.program')
             ->orderBy('last_name')
             ->orderBy('first_name')
