@@ -43,3 +43,37 @@ export type GuardianConfirmState = {
     kind: GuardianConfirmKind;
     guardian: GuardianRow;
 } | null;
+
+export type StudentRow = {
+    id: number;
+    name: string;
+    student_number: string;
+    section: string | null;
+    authorizations: number;
+    max: number;
+};
+
+export type StudentFilters = { search: string; level: string | null };
+
+export type StudentsOptions = { levels: Option[] };
+
+export type StudentsQuery = { search?: string; level?: string; page?: number };
+
+export type PanelStudent = {
+    id: number;
+    name: string;
+    student_number: string;
+    section: string | null;
+};
+
+export type AuthorizationRow = {
+    id: number;
+    guardian: string;
+    relationship: string | null;
+    assigned: boolean;
+    guardian_active: boolean;
+};
+
+export type AuthorizationLimit = { used: number; max: number };
+
+export type GuardianOption = { id: number; name: string };

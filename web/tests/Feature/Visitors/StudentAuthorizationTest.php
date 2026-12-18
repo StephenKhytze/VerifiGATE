@@ -11,7 +11,6 @@ use Illuminate\Database\Eloquent\Model;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
-    config(['inertia.testing.ensure_pages_exist' => false]);   // the page files arrive with stage 8b
     $this->withoutVite();
     $this->seed(GateDemoSeeder::class);
 });

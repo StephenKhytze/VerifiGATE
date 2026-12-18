@@ -8,6 +8,11 @@ use Database\Seeders\GateDemoSeeder;
 use Illuminate\Database\Eloquent\Model;
 use Inertia\Testing\AssertableInertia as Assert;
 
+beforeEach(function () {
+    $this->withoutVite();
+    $this->seed(GateDemoSeeder::class);
+});
+
 function guardianPageElena(): Guardian
 {
     return Guardian::where('first_name', 'ELENA')->firstOrFail();

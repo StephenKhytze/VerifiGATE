@@ -1,4 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
+import { Users } from 'lucide-react';
+import { index as studentsIndex } from '@/routes/visitors/students';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import AccountsPagination from '@/components/accounts/accounts-pagination';
@@ -114,6 +116,13 @@ export default function VisitorsIndex({ guardians, filters, options }: Props) {
 
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <h1 className="text-3xl font-bold">Visitors Management</h1>
+                <Link
+                    href={studentsIndex.url()}
+                    className="flex h-10 items-center gap-2 rounded-lg border border-black bg-white px-4 text-lg hover:bg-neutral-100"
+                >
+                    <Users className="size-5" />
+                    Student Authorizations
+                </Link>
             </div>
 
             <section className="mt-6 rounded-2xl border border-neutral-300 bg-white p-8">
