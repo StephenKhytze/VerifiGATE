@@ -5,11 +5,16 @@ import PeriodDropdown, { type PeriodKey } from "@/components/period-dropdown";
 import PersonTypeSegmented, {
     type PersonTypeKey,
 } from "@/components/person-type-segmented";
-import RecordsTableSection, { AttendanceRecordRow, RecordSortColumn, RecordTabKey, ViolationRecordRow } from "@/components/record-list/records-table-section";
+import RecordsTableSection, {
+    AttendanceRecordRow,
+    RecordSortColumn,
+    RecordTabKey,
+    ViolationRecordRow,
+} from "@/components/record-list/records-table-section";
 import type { Viewer } from "@/types/reports";
+import type { ViolationDetailItem } from "@/components/record-list/violations-records-modal";
 
 type RecordListPersonType = Exclude<PersonTypeKey, "visitors">;
-type TabKey = "attendance" | "violations";
 
 type RecordListFilters = {
     tab: RecordTabKey;
@@ -18,7 +23,7 @@ type RecordListFilters = {
     date: string;
     search: string;
     sort_by?: RecordSortColumn;
-    sort_dir: 'asc' | 'desc';
+    sort_dir: "asc" | "desc";
 };
 
 type AttendanceSummaryRow = {
@@ -34,13 +39,23 @@ type ViolationRow = {
     id: string | number;
     name: string;
     code: string;
-    violation: string;
-    scanned_at: string;
+    meta?: string;
+    non_compliant: number;
+    flagged: number;
+    violations: ViolationDetailItem[];
+};
+
+type RecordListCounts = {
+    attendance?: number | null;
+    violations?: number | null;
+    non_compliant?: number | null;
+    flagged?: number | null;
 };
 
 type Props = {
     viewer: Viewer;
     filters: RecordListFilters;
+    counts?: RecordListCounts;
     records: {
         data: Array<AttendanceSummaryRow | ViolationRow>;
         current_page: number;
@@ -52,15 +67,18 @@ type Props = {
 
 const EXCLUDED_PERSON_TYPES: PersonTypeKey[] = ["visitors"];
 
-export default function RecordListPage({ filters, records }: Props) {
+export default function RecordListPage({ filters, counts, records }: Props) {
     const [search, setSearch] = useState(filters.search);
-    const currentSortBy: RecordSortColumn = 
-        filters.sort_by ?? (filters.tab === "violations" ? "scanned_at" : "name");
+    const currentSortBy: RecordSortColumn =
+        filters.sort_by ??
+        (filters.tab === "violations" ? "flagged" : "name");
     const currentSortDir: "asc" | "desc" = filters.sort_dir ?? "asc";
 
     function handleSort(column: RecordSortColumn) {
         const nextDir: "asc" | "desc" =
-            currentSortBy === column && currentSortDir === "asc" ? "desc" : "asc";
+            currentSortBy === column && currentSortDir === "asc"
+                ? "desc"
+                : "asc";
 
         visit({
             sort_by: column,
@@ -96,11 +114,11 @@ export default function RecordListPage({ filters, records }: Props) {
                 </h1>
 
                 <div className="absolute top-0 left-0 right-0 flex w-full flex-col-reverse items-end justify-between gap-3 md:relative md:flex-row md:items-baseline lg:flex-1">
-                    <PersonTypeSegmented 
+                    <PersonTypeSegmented
                         value={filters.person_type}
                         exclude={EXCLUDED_PERSON_TYPES}
                         onChange={(next) => {
-                            if (next !== 'visitors') {
+                            if (next !== "visitors") {
                                 visit({ person_type: next });
                             }
                         }}
@@ -127,6 +145,7 @@ export default function RecordListPage({ filters, records }: Props) {
                 personType={filters.person_type}
                 activeTab={filters.tab}
                 onTabChange={(tab) => visit({ tab })}
+                counts={counts}
                 attendanceRows={
                     filters.tab === "attendance"
                         ? (records.data as AttendanceRecordRow[])
@@ -135,13 +154,13 @@ export default function RecordListPage({ filters, records }: Props) {
                 violationRows={
                     filters.tab === "violations"
                         ? (records.data as ViolationRecordRow[])
-                        : []   
+                        : []
                 }
                 pagination={{
                     current_page: records.current_page,
                     last_page: records.last_page,
                     total: records.total,
-                    per_page: records.per_page
+                    per_page: records.per_page,
                 }}
                 search={search}
                 onSearchChange={(nextSearch) => {

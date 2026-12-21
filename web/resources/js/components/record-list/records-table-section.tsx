@@ -8,6 +8,10 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { PersonTypeKey } from "../person-type-segmented";
+import ViolationRecordsModal, {
+    type ViolationDetailItem,
+    type ViolationRecordModalPayload,
+} from "./violations-records-modal";
 
 export type RecordTabKey = "attendance" | "violations";
 
@@ -24,8 +28,10 @@ export type ViolationRecordRow = {
     id: string | number;
     name: string;
     code: string;
-    violation: string;
-    scanned_at: string;
+    meta?: string;
+    non_compliant: number;
+    flagged: number;
+    violations: ViolationDetailItem[];
 };
 
 export type RecordSortColumn =
@@ -34,16 +40,18 @@ export type RecordSortColumn =
     | "present"
     | "absent"
     | "late"
-    | "violation"
-    | "scanned_at";
+    | "non_compliant"
+    | "flagged";
 
 type RecordsTableSectionProps = {
     personType: Exclude<PersonTypeKey, "visitors">;
     activeTab: RecordTabKey;
     onTabChange: (nextTab: RecordTabKey) => void;
     counts?: {
-        attendance?: number;
-        violations?: number;
+        attendance?: number | null;
+        violations?: number | null;
+        non_compliant?: number | null;
+        flagged?: number | null;
     };
     attendanceRows: AttendanceRecordRow[];
     violationRows: ViolationRecordRow[];
@@ -104,7 +112,6 @@ export default function RecordsTableSection({
     personType,
     activeTab,
     onTabChange,
-    counts,
     attendanceRows,
     violationRows,
     pagination,
@@ -116,6 +123,8 @@ export default function RecordsTableSection({
     onPageChange,
 }: RecordsTableSectionProps) {
     const [draftSearch, setDraftSearch] = useState(search);
+    const [selectedViolation, setSelectedViolation] =
+        useState<ViolationRecordModalPayload | null>(null);
 
     useEffect(() => {
         setDraftSearch(search);
@@ -212,10 +221,6 @@ export default function RecordsTableSection({
             <div className="flex flex-col items-center gap-4 mb-2 md:flex-row md:mb-0">
                 {TAB_CONFIG.map((tab) => {
                     const isSelected = activeTab === tab.key;
-                    const tabCount =
-                        tab.key === "attendance"
-                            ? counts?.attendance
-                            : counts?.violations;
 
                     return (
                         <button
@@ -237,11 +242,6 @@ export default function RecordsTableSection({
                             <span className="text-neutral-900">
                                 {tab.label}
                             </span>
-                            {typeof tabCount === "number" && (
-                                <span className="text-base font-semibold text-neutral-500">
-                                    {tabCount.toLocaleString()}
-                                </span>
-                            )}
                         </button>
                     );
                 })}
@@ -282,7 +282,7 @@ export default function RecordsTableSection({
                         <table className="w-full border-collapse text-left text-lg">
                             <thead>
                                 <tr className="border-b border-neutral-200 text-neutral-500">
-                                    <th className="py-3 pl-8 pr-4 font-medium">
+                                    <th className="py-3 pl-8 pr-4 font-medium w-150">
                                         {renderSortButton("Name", "name")}
                                     </th>
                                     <th className="px-4 py-3 font-medium">
@@ -343,7 +343,7 @@ export default function RecordsTableSection({
                         <table className="w-full border-collapse text-left text-lg">
                             <thead>
                                 <tr className="border-b border-neutral-200 text-neutral-500">
-                                    <th className="py-3 pl-8 pr-4 font-medium">
+                                    <th className="py-3 pl-8 pr-4 font-medium w-150">
                                         {renderSortButton("Name", "name")}
                                     </th>
                                     <th className="px-4 py-3 font-medium">
@@ -354,14 +354,14 @@ export default function RecordsTableSection({
                                     </th>
                                     <th className="px-4 py-3 font-medium">
                                         {renderSortButton(
-                                            "Violation",
-                                            "violation",
+                                            "Uniform Non-Compliant",
+                                            "non_compliant",
                                         )}
                                     </th>
                                     <th className="px-4 py-3 font-medium">
                                         {renderSortButton(
-                                            "Recorded",
-                                            "scanned_at",
+                                            "Flagged Entry",
+                                            "flagged",
                                         )}
                                     </th>
                                 </tr>
@@ -381,7 +381,15 @@ export default function RecordsTableSection({
                                     violationRows.map((row) => (
                                         <tr
                                             key={row.id}
-                                            className="hover:bg-neutral-50/80"
+                                            onClick={() => 
+                                                setSelectedViolation({
+                                                    name: row.name,
+                                                    code: row.code,
+                                                    meta: row.meta,
+                                                    violations: row.violations ?? []
+                                                })
+                                            }
+                                            className="hover:bg-neutral-50/80 cursor-pointer"
                                         >
                                             <td className="py-4 pl-8 pr-4 font-medium whitespace-nowrap">
                                                 {row.name}
@@ -390,10 +398,10 @@ export default function RecordsTableSection({
                                                 {row.code}
                                             </td>
                                             <td className="px-4 py-4 whitespace-nowrap">
-                                                {row.violation}
+                                                {row.non_compliant}
                                             </td>
                                             <td className="px-4 py-4 whitespace-nowrap">
-                                                {row.scanned_at}
+                                                {row.flagged}
                                             </td>
                                         </tr>
                                     ))
@@ -401,6 +409,11 @@ export default function RecordsTableSection({
                             </tbody>
                         </table>
                     )}
+
+                    <ViolationRecordsModal
+                        payload={selectedViolation}
+                        onClose={() => setSelectedViolation(null)}    
+                    />
                 </div>
 
                 {/* footer + pagination */}
