@@ -13,6 +13,7 @@ import RecordsTableSection, {
 } from "@/components/record-list/records-table-section";
 import type { Viewer } from "@/types/reports";
 import type { ViolationDetailItem } from "@/components/record-list/violations-records-modal";
+import { AttendanceDetailItem } from "@/components/record-list/attendance-records-modal";
 
 type RecordListPersonType = Exclude<PersonTypeKey, "visitors">;
 
@@ -30,9 +31,11 @@ type AttendanceSummaryRow = {
     id: string | number;
     name: string;
     code: string;
+    meta?: string;
     present: number;
     absent: number;
     late: number;
+    records?: AttendanceDetailItem;
 };
 
 type ViolationRow = {
@@ -54,6 +57,7 @@ type RecordListCounts = {
 
 type Props = {
     viewer: Viewer;
+    is_faculty?: boolean;
     filters: RecordListFilters;
     counts?: RecordListCounts;
     records: {
@@ -67,11 +71,17 @@ type Props = {
 
 const EXCLUDED_PERSON_TYPES: PersonTypeKey[] = ["visitors"];
 
-export default function RecordListPage({ filters, counts, records }: Props) {
+export default function RecordListPage({
+    viewer,
+    is_faculty = false,
+    filters,
+    counts,
+    records,
+}: Props) {
+    console.log("RecordList props:", { is_faculty, filters, viewer });
     const [search, setSearch] = useState(filters.search);
     const currentSortBy: RecordSortColumn =
-        filters.sort_by ??
-        (filters.tab === "violations" ? "flagged" : "name");
+        filters.sort_by ?? (filters.tab === "violations" ? "flagged" : "name");
     const currentSortDir: "asc" | "desc" = filters.sort_dir ?? "asc";
 
     function handleSort(column: RecordSortColumn) {
@@ -114,15 +124,19 @@ export default function RecordListPage({ filters, counts, records }: Props) {
                 </h1>
 
                 <div className="absolute top-0 left-0 right-0 flex w-full flex-col-reverse items-end justify-between gap-3 md:relative md:flex-row md:items-baseline lg:flex-1">
-                    <PersonTypeSegmented
-                        value={filters.person_type}
-                        exclude={EXCLUDED_PERSON_TYPES}
-                        onChange={(next) => {
-                            if (next !== "visitors") {
-                                visit({ person_type: next });
-                            }
-                        }}
-                    />
+                    {!is_faculty ? (
+                        <PersonTypeSegmented
+                            value={filters.person_type}
+                            exclude={EXCLUDED_PERSON_TYPES}
+                            onChange={(next) => {
+                                if (next !== "visitors") {
+                                    visit({ person_type: next });
+                                }
+                            }}
+                        />
+                    ) : (
+                        <div />
+                    )}
 
                     <PeriodDropdown
                         value={filters.period}
@@ -145,6 +159,7 @@ export default function RecordListPage({ filters, counts, records }: Props) {
                 personType={filters.person_type}
                 activeTab={filters.tab}
                 onTabChange={(tab) => visit({ tab })}
+                isFaculty={Boolean(is_faculty)}
                 counts={counts}
                 attendanceRows={
                     filters.tab === "attendance"

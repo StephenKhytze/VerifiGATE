@@ -12,6 +12,10 @@ import ViolationRecordsModal, {
     type ViolationDetailItem,
     type ViolationRecordModalPayload,
 } from "./violations-records-modal";
+import AttendanceRecordsModal, {
+    type AttendanceDetailItem,
+    type AttendanceRecordModalPayload,
+} from "./attendance-records-modal";
 
 export type RecordTabKey = "attendance" | "violations";
 
@@ -19,9 +23,11 @@ export type AttendanceRecordRow = {
     id: string | number;
     name: string;
     code: string;
+    meta?: string;
     present: number;
     absent: number;
     late: number;
+    records?: AttendanceDetailItem[];
 };
 
 export type ViolationRecordRow = {
@@ -47,6 +53,7 @@ type RecordsTableSectionProps = {
     personType: Exclude<PersonTypeKey, "visitors">;
     activeTab: RecordTabKey;
     onTabChange: (nextTab: RecordTabKey) => void;
+    isFaculty?: boolean;
     counts?: {
         attendance?: number | null;
         violations?: number | null;
@@ -112,6 +119,7 @@ export default function RecordsTableSection({
     personType,
     activeTab,
     onTabChange,
+    isFaculty = false,
     attendanceRows,
     violationRows,
     pagination,
@@ -125,6 +133,8 @@ export default function RecordsTableSection({
     const [draftSearch, setDraftSearch] = useState(search);
     const [selectedViolation, setSelectedViolation] =
         useState<ViolationRecordModalPayload | null>(null);
+    const [selectedAttendance, setSelectedAttendance] =
+        useState<AttendanceRecordModalPayload | null>(null);
 
     useEffect(() => {
         setDraftSearch(search);
@@ -218,7 +228,7 @@ export default function RecordsTableSection({
     return (
         <div className="mt-6 mb-20">
             {/* tabs */}
-            <div className="flex flex-col items-center gap-4 mb-2 md:flex-row md:mb-0">
+            {!isFaculty && (<div className="flex flex-col items-center gap-4 mb-2 md:flex-row md:mb-0">
                 {TAB_CONFIG.map((tab) => {
                     const isSelected = activeTab === tab.key;
 
@@ -245,13 +255,13 @@ export default function RecordsTableSection({
                         </button>
                     );
                 })}
-            </div>
+            </div>)}
 
             {/* table card */}
             <div
                 className={`rounded-2xl border bg-white py-8 shadow-xs ${
                     activeTab === "attendance"
-                        ? "md:rounded-tl-none!"
+                        ? !isFaculty && "md:rounded-tl-none!"
                         : activeTab === "violations"
                           ? "md:rounded-tr-none"
                           : ""
@@ -317,7 +327,15 @@ export default function RecordsTableSection({
                                     attendanceRows.map((row) => (
                                         <tr
                                             key={row.id}
-                                            className="hover:bg-neutral-50/80"
+                                            onClick={() =>
+                                                setSelectedAttendance({
+                                                    name: row.name,
+                                                    code: row.code,
+                                                    meta: row.meta,
+                                                    records: row.records ?? [],
+                                                })
+                                            }
+                                            className="hover:bg-neutral-50/80 cursor-pointer"
                                         >
                                             <td className="pl-8 pr-4 py-4 font-medium whitespace-nowrap">
                                                 {row.name}
@@ -381,12 +399,13 @@ export default function RecordsTableSection({
                                     violationRows.map((row) => (
                                         <tr
                                             key={row.id}
-                                            onClick={() => 
+                                            onClick={() =>
                                                 setSelectedViolation({
                                                     name: row.name,
                                                     code: row.code,
                                                     meta: row.meta,
-                                                    violations: row.violations ?? []
+                                                    violations:
+                                                        row.violations ?? [],
                                                 })
                                             }
                                             className="hover:bg-neutral-50/80 cursor-pointer"
@@ -409,11 +428,6 @@ export default function RecordsTableSection({
                             </tbody>
                         </table>
                     )}
-
-                    <ViolationRecordsModal
-                        payload={selectedViolation}
-                        onClose={() => setSelectedViolation(null)}    
-                    />
                 </div>
 
                 {/* footer + pagination */}
@@ -497,6 +511,15 @@ export default function RecordsTableSection({
                     )}
                 </div>
             </div>
+            <AttendanceRecordsModal
+                payload={selectedAttendance}
+                showInstructor={!isFaculty}
+                onClose={() => setSelectedAttendance(null)}
+            />
+            <ViolationRecordsModal
+                payload={selectedViolation}
+                onClose={() => setSelectedViolation(null)}
+            />
         </div>
     );
 }

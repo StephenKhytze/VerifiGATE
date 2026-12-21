@@ -157,7 +157,7 @@ export default function ViolationRecordsModal({
                 {/* scrollable logs */}
                 <div className="overflow-y-auto rounded-xl pb-6">
                     <table className="w-full border-collapse text-left text-lg">
-                        <thead className="sticky top-0 x-10 border-b border-neutral-200">
+                        <thead className="sticky top-0 x-10 border-b border-neutral-200 bg-white">
                             <tr>
                                 <th className="pl-6 pr-4 py-3">
                                     {renderSortButton("Date", "date_label")}
